@@ -1,0 +1,969 @@
+<!doctype html>
+<html lang="en" class="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>The MeshCore game</title>
+<meta name="description" content="Play with a small MeshCore radio mesh: repeaters, floods, learned paths, channels and room servers. English and German.">
+<style>
+:root {
+	color-scheme: light dark;
+	--bg: #f2f5fb; --card: #ffffff; --soft: #e9eef8; --ink: #1b2433; --dim: #5b6577; --line: #d8dfec;
+	--blue: #3d6fd8; --teal: #2a9d8f; --pink: #e05f86; --violet: #8a6fdf; --orange: #e98a3a; --yellow: #d9a21b; --red: #d64545; --green: #2f9e5b;
+	--shadow: 0 1px 2px rgba(20, 40, 80, .05), 0 6px 24px rgba(20, 40, 80, .07);
+}
+@media (prefers-color-scheme: dark) {
+	:root { --bg: #10141c; --card: #19202b; --soft: #212a37; --ink: #e6ecf5; --dim: #9fb0c6; --line: #2d3747; --shadow: none; }
+}
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+html.de body [lang="en"], html.en body [lang="de"] { display: none !important; }
+html, body { height: 100%; }
+body { margin: 0; background: var(--bg); color: var(--ink); font: 15px/1.45 system-ui, -apple-system, "Segoe UI", sans-serif; }
+a { color: var(--blue); }
+code { font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace; font-size: .92em; }
+
+/* top bar */
+.bar { height: 50px; display: flex; align-items: center; gap: 1.2rem; padding: 0 1rem; border-bottom: 1px solid var(--line); }
+.bar .brand { font-weight: 800; font-size: 1.05rem; text-decoration: none; color: var(--ink); margin-right: auto; white-space: nowrap; }
+.bar a.doc { font-size: .9rem; text-decoration: none; white-space: nowrap; }
+.speed { display: flex; align-items: center; gap: .4rem; font-size: .85rem; color: var(--dim); white-space: nowrap; }
+.speed input { width: 7rem; accent-color: var(--blue); }
+.speed b { color: var(--ink); min-width: 2.2rem; }
+.lang { display: inline-flex; border: 1px solid var(--line); border-radius: 999px; overflow: hidden; flex: none; }
+.lang button { border: 0; margin: 0; padding: .3rem .75rem; background: transparent; color: var(--dim); font: inherit; font-size: .8rem; font-weight: 700; cursor: pointer; }
+.lang button[aria-pressed="true"] { background: var(--ink); color: var(--bg); }
+
+/* layout */
+.game { height: calc(100% - 50px); display: grid; grid-template-columns: 330px minmax(0, 1fr) 330px; gap: 12px; padding: 12px; }
+.card { background: var(--card); border: 1px solid var(--line); border-radius: .9rem; box-shadow: var(--shadow); }
+.stage { display: flex; flex-direction: column; gap: 12px; min-height: 0; min-width: 0; }
+.mapcard { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; padding: .4rem; }
+.svgwrap { position: relative; flex: 1 1 auto; min-height: 0; }
+#mesh { position: absolute; inset: 0; width: 100%; height: 100%; display: block; user-select: none; -webkit-user-select: none; }
+.logpanel { display: flex; flex-direction: column; padding: .8rem .9rem; min-height: 0; }
+.side { display: flex; flex-direction: column; gap: 12px; min-height: 0; min-width: 0; }
+.side .card { padding: .7rem .9rem; overflow: auto; font-size: .88rem; min-height: 0; }
+#nodeinfo { flex: 1 1 58%; }
+.side .tips { flex: 1 1 42%; }
+@media (max-width: 1440px) {
+	.game { grid-template-columns: 250px minmax(0, 1fr) 250px; }
+	.controls { gap: .1rem 1rem; padding: .6rem .8rem .7rem; }
+	.controls .btn { font-size: .78rem; padding: .16rem .5rem; }
+	.maplegend { font-size: .74rem; gap: .2rem .8rem; }
+}
+@media (max-width: 1180px) and (min-width: 1051px) {
+	html, body { height: auto; }
+	.game { height: auto; grid-template-columns: 280px minmax(0, 1fr); grid-template-rows: calc(100vh - 50px - 24px) auto; }
+	.side { grid-column: 1 / -1; flex-direction: row; }
+	.side .card { flex: 1 1 0; max-height: 26rem; }
+}
+@media (max-width: 1050px) {
+	html, body { height: auto; }
+	.game { height: auto; display: flex; flex-direction: column; }
+	.stage { order: 1; }
+	.logpanel { order: 2; max-height: 24rem; }
+	.side { order: 3; }
+	.side .card { flex: none; }
+	.svgwrap { aspect-ratio: 900 / 470; }
+	.bar { flex-wrap: wrap; height: auto; padding: .5rem 1rem; gap: .6rem 1rem; }
+}
+
+/* controls */
+.controls { flex: none; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1.3fr); gap: .2rem 1.4rem; padding: .7rem .9rem .8rem; }
+.controls > div { min-width: 0; }
+@media (max-width: 760px) { .controls { grid-template-columns: 1fr 1fr; } }
+@media (max-width: 480px) { .controls { grid-template-columns: 1fr; } }
+.controls h3, .logpanel h3, .side h3 { font-size: .7rem; text-transform: uppercase; letter-spacing: .08em; color: var(--dim); margin: .6rem 0 .25rem; }
+.controls > div > h3:first-child, .logpanel h3, .side h3 { margin-top: 0; }
+.row { display: flex; flex-wrap: wrap; gap: .3rem; }
+.btn { display: inline-flex; align-items: center; gap: .3rem; padding: .22rem .6rem; border: 1px solid var(--line); border-radius: 999px; background: var(--card); color: var(--ink); font: inherit; font-size: .82rem; cursor: pointer; transition: transform .1s, border-color .15s; }
+.btn:hover:not(:disabled) { border-color: var(--ink); }
+.btn:active:not(:disabled) { transform: scale(.96); }
+.btn:disabled { opacity: .4; cursor: default; }
+.btn.on { background: var(--ink); color: var(--bg); border-color: var(--ink); }
+.dot { width: .65rem; height: .65rem; border-radius: 50%; display: inline-block; flex: none; }
+.note { font-size: .8rem; color: var(--dim); margin: .2rem 0; }
+#airStatus { font-size: .78rem; color: var(--dim); margin-top: .35rem; line-height: 1.4; }
+#airStatus b { color: var(--ink); }
+
+/* log */
+#log { list-style: none; margin: 0; padding: 0; font-size: .86rem; overflow: auto; flex: 1 1 auto; min-height: 0; }
+#log li { padding: .4rem 0; border-bottom: 1px dashed var(--line); color: var(--dim); overflow-wrap: anywhere; }
+#log li:first-child { font-weight: 600; color: var(--ink); }
+
+/* node info + tips */
+#nodeinfo table { width: 100%; border-collapse: collapse; margin-top: .3rem; }
+#nodeinfo td { padding: .2rem .2rem; border-top: 1px solid var(--line); vertical-align: top; }
+#nodeinfo h4 { font-size: .72rem; text-transform: uppercase; letter-spacing: .06em; color: var(--dim); margin: .6rem 0 .2rem; }
+.swatch { display: inline-block; width: .65rem; height: .65rem; border-radius: 50%; margin-right: .35rem; }
+.tips ol { margin: 0; padding-left: 1.2rem; font-size: .82rem; }
+.tips li { margin: .12rem 0; }
+.flow { margin: .35rem 0 .3rem; padding-left: 0; list-style: none; font-size: .84rem; }
+.flow li { margin: .25rem 0; overflow-wrap: anywhere; }
+.chatline { font-size: .84rem; line-height: 1.35; padding: .2rem 0; border-bottom: 1px dashed var(--line); }
+.chatline:last-child { border-bottom: 0; }
+.chatline .who { font-weight: 700; }
+.hex { font-family: ui-monospace, Menlo, Consolas, monospace; font-size: .85em; background: var(--soft); border-radius: .3rem; padding: 0 .25rem; }
+
+/* map */
+.edge .vis { stroke: var(--orange); stroke-width: 4; stroke-dasharray: 2 8; stroke-linecap: round; opacity: .75; transition: stroke .2s, opacity .2s; }
+.edge.serial .vis { stroke: var(--dim); stroke-dasharray: none; opacity: .4; }
+.edge .hit { stroke: transparent; stroke-width: 20; cursor: pointer; }
+.edge:hover .vis { opacity: 1; stroke-width: 6; }
+.edge.blocked .vis { stroke: var(--red); stroke-dasharray: 6 8; opacity: .8; }
+.edge .cut { font-size: 17px; opacity: 0; transition: opacity .2s; pointer-events: none; text-anchor: middle; dominant-baseline: central; }
+.edge.blocked .cut { opacity: 1; }
+.edge.lit .vis { stroke: var(--blue); stroke-dasharray: none; opacity: .9; stroke-width: 5; }
+.node { cursor: pointer; }
+.node circle.body { fill: var(--card); stroke: var(--ink); stroke-width: 2; transition: stroke-width .2s; }
+.node.rep circle.body { stroke: var(--orange); stroke-width: 3; }
+.node.room circle.body { stroke: var(--violet); stroke-width: 3; stroke-dasharray: 5 3; }
+.node.sel circle.body { stroke-width: 4; stroke: var(--yellow); stroke-dasharray: none; }
+.node.off { opacity: .35; }
+.node.ping circle.body { animation: ping .5s; }
+@keyframes ping { 40% { r: 32px; } }
+.node .icon { font-size: 21px; text-anchor: middle; dominant-baseline: central; pointer-events: none; }
+.node .label { font-size: 13px; text-anchor: middle; fill: var(--ink); font-weight: 700; paint-order: stroke; stroke: var(--card); stroke-width: 4px; stroke-linejoin: round; }
+.node.rep .label { font-weight: 600; }
+.node .sub { font-size: 10.5px; text-anchor: middle; fill: var(--dim); paint-order: stroke; stroke: var(--card); stroke-width: 3px; stroke-linejoin: round; }
+.node .hashtag { font: 700 10px ui-monospace, Menlo, Consolas, monospace; text-anchor: middle; dominant-baseline: central; fill: #fff; }
+.node .tag { font-size: 15px; pointer-events: none; text-anchor: middle; dominant-baseline: central; }
+#g-fx { pointer-events: none; }
+#g-fx text { text-anchor: middle; dominant-baseline: central; }
+.maplegend { display: flex; flex-wrap: wrap; gap: .3rem 1.1rem; padding: .3rem .6rem .1rem; font-size: .8rem; color: var(--dim); }
+.maplegend svg { vertical-align: middle; margin-right: .25rem; }
+
+@media (prefers-reduced-motion: reduce) { .node.ping circle.body { animation: none; } }
+</style>
+</head>
+<body>
+
+<noscript><p style="padding:1rem">This game needs JavaScript. · Dieses Spiel braucht JavaScript.</p></noscript>
+
+<header class="bar">
+	<a class="brand" href="#">📡 <span lang="en">The MeshCore game</span><span lang="de">Das MeshCore-Spiel</span></a>
+	<label class="speed">🐢 <input type="range" id="speed" min="0" max="3" step="1" value="1" aria-label="speed"> 🐇 <b id="speedTxt">1×</b></label>
+	<a class="doc" href="index.html">📖 <span lang="en">How MeshCore works</span><span lang="de">Wie MeshCore funktioniert</span></a>
+	<div class="lang" role="group" aria-label="Language / Sprache">
+		<button type="button" data-set-lang="en" aria-pressed="false">EN</button>
+		<button type="button" data-set-lang="de" aria-pressed="false">DE</button>
+	</div>
+</header>
+
+<div class="game">
+	<aside class="card logpanel">
+		<h3>📜 <span lang="en">What's happening</span><span lang="de">Was passiert</span></h3>
+		<ul id="log" aria-live="polite"></ul>
+	</aside>
+
+	<section class="stage">
+		<div class="card mapcard">
+			<div class="svgwrap">
+				<svg id="mesh" viewBox="0 0 900 470" role="group" aria-label="MeshCore mesh around Freiburg">
+					<g id="g-edges"></g><g id="g-nodes"></g><g id="g-fx"></g>
+				</svg>
+			</div>
+			<div class="maplegend">
+				<span><svg width="28" height="8"><line x1="2" y1="4" x2="26" y2="4" stroke="var(--orange)" stroke-width="4" stroke-dasharray="2 8" stroke-linecap="round"/></svg><span lang="en">LoRa radio range</span><span lang="de">LoRa-Funkreichweite</span></span>
+				<span><svg width="18" height="18"><circle cx="9" cy="9" r="7" fill="none" stroke="var(--orange)" stroke-width="3"/></svg><span lang="en">repeater (repeats)</span><span lang="de">Repeater (wiederholt)</span></span>
+				<span><svg width="18" height="18"><circle cx="9" cy="9" r="7" fill="none" stroke="var(--ink)" stroke-width="2"/></svg><span lang="en">companion (never repeats)</span><span lang="de">Companion (wiederholt nie)</span></span>
+				<span><b class="hex">f5</b> <span lang="en">1-byte hash in the path</span><span lang="de">1-Byte-Hash im Pfad</span></span>
+				<span>✂️ <span lang="en">click a line: block / unblock</span><span lang="de">Linie anklicken: blockieren / freigeben</span></span>
+			</div>
+		</div>
+
+		<div class="card controls">
+			<div>
+				<h3>✉️ <span lang="en">Direct message</span><span lang="de">Direktnachricht</span></h3>
+				<div class="row" id="dmBtns"></div>
+				<h3>📣 <span lang="en">Channels</span><span lang="de">Kanäle</span></h3>
+				<div class="row" id="chBtns"></div>
+			</div>
+			<div>
+				<h3>📡 <span lang="en">Adverts</span><span lang="de">Adverts</span></h3>
+				<div class="row" id="advBtns"></div>
+				<h3>🗂️ <span lang="en">Room server</span><span lang="de">Room-Server</span></h3>
+				<div class="row" id="roomBtns"></div>
+				<h3>🔌 <span lang="en">Devices</span><span lang="de">Geräte</span></h3>
+				<div class="row" id="devBtns"></div>
+			</div>
+			<div>
+				<h3>🗼 <span lang="en">Repeaters on / off</span><span lang="de">Repeater an / aus</span></h3>
+				<div class="row" id="repBtns"></div>
+				<div class="row" style="margin-top:.35rem">
+					<button type="button" class="btn" id="forgetBtn">🧽 <span lang="en">Forget paths</span><span lang="de">Pfade vergessen</span></button>
+					<button type="button" class="btn" id="resetBtn">↺ <span lang="en">Start over</span><span lang="de">Neu anfangen</span></button>
+				</div>
+				<div id="airStatus"></div>
+			</div>
+		</div>
+	</section>
+
+	<aside class="side">
+		<div class="card" id="nodeinfo"></div>
+		<div class="card tips">
+			<h3>💡 <span lang="en">Try this</span><span lang="de">Probier mal</span></h3>
+			<ol lang="en">
+				<li>Write to Mia twice. The first message floods through every repeater; the second goes only along the learned path. Compare the transmissions.</li>
+				<li>Click your radio and Mia's phone: both now store a path of 1-byte hashes.</li>
+				<li>Switch off a repeater on that path and write again: two direct tries fail, then the app floods and finds a new path.</li>
+				<li>Write to Lena: you don't have her key. Let her advert, then try again. Does her T-Deck know <i>you</i>?</li>
+				<li>Send on <i>#freiburg</i>: always a flood, no ACK. Lena's T-Deck passes nothing on and can't read it.</li>
+				<li>Switch Mia off, post to the room, switch her on and let her log in: the room server kept the post.</li>
+				<li>Block <i>Rosskopf – Mia</i> and <i>Schauinsland – Mia</i>: Mia's phone can't reach anyone. Companions never repeat for each other.</li>
+			</ol>
+			<ol lang="de">
+				<li>Schreib Mia zweimal. Die erste Nachricht flutet durch alle Repeater, die zweite nimmt nur den gelernten Pfad. Vergleich die Aussendungen.</li>
+				<li>Klick auf dein Funkgerät und auf Mias Telefon: Beide kennen jetzt einen Pfad aus 1-Byte-Hashes.</li>
+				<li>Schalte einen Repeater auf diesem Pfad aus und schreib nochmal: Zwei direkte Versuche scheitern, dann flutet die App und findet einen neuen Pfad.</li>
+				<li>Schreib Lena: Du hast ihren Schlüssel nicht. Lass sie ein Advert senden und versuch es nochmal. Kennt ihr T-Deck <i>dich</i>?</li>
+				<li>Schick etwas in <i>#freiburg</i>: immer eine Flut, kein ACK. Lenas T-Deck gibt nichts weiter und kann es nicht lesen.</li>
+				<li>Schalte Mia aus, schreib in den Raum, schalte sie an und lass sie sich anmelden: Der Room-Server hat den Beitrag aufbewahrt.</li>
+				<li>Blockiere <i>Roßkopf – Mia</i> und <i>Schauinsland – Mia</i>: Mias Telefon erreicht niemanden. Companions wiederholen nie füreinander.</li>
+			</ol>
+		</div>
+	</aside>
+</div>
+
+<script>
+'use strict';
+
+/* ---------- language ---------- */
+let lang = 'en';
+function setLang(l) {
+	lang = l === 'de' ? 'de' : 'en';
+	document.documentElement.lang = lang;
+	document.documentElement.classList.remove('de', 'en');
+	document.documentElement.classList.add(lang);
+	document.title = lang === 'de' ? 'Das MeshCore-Spiel' : 'The MeshCore game';
+	document.getElementById('speed').setAttribute('aria-label', lang === 'de' ? 'Geschwindigkeit' : 'Speed');
+	document.getElementById('mesh').setAttribute('aria-label', lang === 'de' ? 'MeshCore-Funknetz rund um Freiburg' : 'MeshCore mesh around Freiburg');
+	for (const b of document.querySelectorAll('[data-set-lang]')) b.setAttribute('aria-pressed', String(b.dataset.setLang === lang));
+	try { localStorage.setItem('lang', lang); } catch (e) {}
+	renderAll();
+}
+const T = (en, de) => ({ en, de });
+const tr = (o) => (typeof o === 'string' ? o : o[lang]);
+const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+for (const b of document.querySelectorAll('[data-set-lang]')) b.addEventListener('click', () => setLang(b.dataset.setLang));
+const reducedMotion = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+/* ---------- the world ---------- */
+const NS = 'http://www.w3.org/2000/svg';
+const svgEl = (tag, attrs = {}, parent) => {
+	const el = document.createElementNS(NS, tag);
+	for (const k in attrs) el.setAttribute(k, attrs[k]);
+	if (parent) parent.append(el);
+	return el;
+};
+const NODES = {
+	you:  { x: 70,  y: 300, kind: 'comp', icon: '💻', app: 'Meshy', link: T('USB', 'USB'), hash: 'b4', color: '#3d6fd8', name: T('You', 'Du') },
+	mia:  { x: 805, y: 95,  kind: 'comp', icon: '📱', app: 'MeshCore Open', link: T('Bluetooth', 'Bluetooth'), hash: '2d', color: '#e05f86', name: T('Mia', 'Mia') },
+	lena: { x: 815, y: 390, kind: 'comp', icon: '📟', app: 'T-Deck', link: T('built in', 'eingebaut'), hash: 'e7', color: '#d9a21b', name: T('Lena', 'Lena') },
+	room: { x: 500, y: 405, kind: 'room', icon: '🗂️', app: 'Room server', hash: '6b', color: '#8a6fdf', name: T('Room Freiburg', 'Raum Freiburg') },
+	N: { x: 205, y: 225, kind: 'rep', icon: '📡', hash: 'f5', name: T('Nebelfunk', 'Nebelfunk') },
+	T: { x: 120, y: 95,  kind: 'rep', icon: '📡', hash: 'a8', name: T('Tuniberg', 'Tuniberg') },
+	S: { x: 360, y: 150, kind: 'rep', icon: '📡', hash: '3a', name: T('Schlossberg', 'Schlossberg') },
+	U: { x: 400, y: 310, kind: 'rep', icon: '📡', hash: 'c2', name: T('Uni roof', 'Uni-Dach') },
+	D: { x: 545, y: 50,  kind: 'rep', icon: '📡', hash: '5c', name: T('Kandel', 'Kandel') },
+	R: { x: 655, y: 150, kind: 'rep', icon: '📡', hash: '7e', name: T('Rosskopf', 'Roßkopf') },
+	K: { x: 655, y: 320, kind: 'rep', icon: '📡', hash: '91', name: T('Schauinsland', 'Schauinsland') },
+};
+const LINKS = [
+	['you', 'N'], ['you', 'T'], ['T', 'S'], ['N', 'S'], ['N', 'U'], ['S', 'U'], ['S', 'D'], ['S', 'R'], ['D', 'R'],
+	['U', 'K'], ['U', 'room'], ['R', 'K'], ['R', 'mia'], ['K', 'mia'], ['K', 'lena'], ['K', 'room'],
+].map(([a, b]) => ({ a, b, blocked: false }));
+const REPEATERS = Object.keys(NODES).filter((id) => NODES[id].kind === 'rep');
+const CHANNELS = {
+	pub: { name: 'Public', members: ['you', 'mia', 'lena'] },
+	fr: { name: '#freiburg', members: ['you', 'mia'] },
+};
+const SAY = {
+	'you>mia': [T('Pizza tonight? 🍕', 'Pizza heute Abend? 🍕'), T('Meet at the Schlossberg tower?', 'Treffen am Schlossbergturm?'), T('Battery at 40 % 🔋', 'Akku bei 40 % 🔋'), T('On my way 🚲', 'Bin unterwegs 🚲')],
+	'mia>you': [T('Yes! 8 pm?', 'Ja! Um 20 Uhr?'), T('I\'m up on the Rosskopf 🏔️', 'Ich bin oben auf dem Roßkopf 🏔️'), T('Great signal up here 📶', 'Super Empfang hier oben 📶'), T('See you!', 'Bis gleich!')],
+	'you>lena': [T('Welcome to the mesh, Lena! 👋', 'Willkommen im Mesh, Lena! 👋'), T('Can you read me?', 'Kannst du mich lesen?')],
+	'you>pub': [T('Hello mesh! 👋 Test from Freiburg', 'Hallo Mesh! 👋 Test aus Freiburg'), T('Anyone near the Uni?', 'Jemand in der Nähe der Uni?')],
+	'mia>fr': [T('Rain on the Schauinsland ☔', 'Regen am Schauinsland ☔'), T('Who\'s at the market tomorrow?', 'Wer ist morgen auf dem Markt?')],
+	'you>room': [T('Meetup Saturday 3 pm on the Uni roof', 'Treffen Samstag 15 Uhr auf dem Uni-Dach'), T('The Kandel repeater is back up 🗼', 'Der Kandel-Repeater läuft wieder 🗼')],
+};
+const KIND = {
+	txt: { label: '✉️', color: 'var(--blue)' },
+	path: { label: '🧭', color: 'var(--violet)' },
+	path2: { label: '🧭', color: 'var(--violet)' },
+	ack: { label: '✓', color: 'var(--green)' },
+	grp: { label: '📣', color: 'var(--orange)' },
+	advert: { label: '📡', color: 'var(--yellow)' },
+	login: { label: '🔑', color: 'var(--violet)' },
+	post: { label: '📝', color: 'var(--violet)' },
+	push: { label: '📬', color: 'var(--violet)' },
+};
+const DM_KINDS = ['txt', 'login', 'post', 'push'];
+const AIR = 620, DIRECT_DELAY = 90, SLOT = 170, TIMEOUT = 17000, MAX_TRIES = 3;
+
+const nm = (id) => tr(NODES[id].name);
+const H = (id) => NODES[id].hash;
+const isRep = (id) => NODES[id].kind === 'rep';
+const isComp = (id) => NODES[id].kind === 'comp';
+const linkOf = (a, b) => LINKS.find((l) => (l.a === a && l.b === b) || (l.a === b && l.b === a));
+const nbrs = (id) => LINKS.filter((l) => !l.blocked && (l.a === id || l.b === id)).map((l) => (l.a === id ? l.b : l.a));
+const pathTxt = (p) => (p.length ? p.map(H).join(' › ') : (lang === 'de' ? 'direkt, 0 Hops' : 'direct, 0 hops'));
+const hopsTxt = (n) => (lang === 'de' ? `${n} Hop${n === 1 ? '' : 's'}` : `${n} hop${n === 1 ? '' : 's'}`);
+const txTxt = (n, de) => (de ? `${n} Aussendung${n === 1 ? '' : 'en'}` : `${n} transmission${n === 1 ? '' : 's'}`);
+const who = (id, de) => (id === 'you' ? (de ? 'Du' : 'You') : NODES[id].name[de ? 'de' : 'en']);
+
+/* ---------- state ---------- */
+let S, gen = 0, speed = 1, selected = null, logItems = [];
+const timers = new Map();
+const flights = [];
+let wasBusy = false, idleHooks = [];
+
+function resetGame() {
+	gen++;
+	for (const t of timers.keys()) clearTimeout(t);
+	timers.clear();
+	flights.length = 0;
+	document.getElementById('g-fx').replaceChildren();
+	idleHooks = []; wasBusy = false; selected = null; logItems = [];
+	for (const l of LINKS) l.blocked = false;
+	for (const id in NODES) NODES[id].off = false;
+	S = {
+		seen: {}, uid: 0, msgSeq: 0, msgs: {}, said: {}, echoes: {},
+		contacts: {
+			you: { mia: { path: null }, room: { path: null } },
+			mia: { you: { path: null }, room: { path: null } },
+			lena: {},
+			room: { you: { path: null }, mia: { path: null } },
+		},
+		stats: {}, inbox: { you: [], mia: [], lena: [] },
+		room: { posts: [], members: { you: { active: true, seen: 0 }, mia: { active: false, seen: 0 } }, pushing: {} },
+		action: null,
+	};
+	for (const id in NODES) { S.stats[id] = { rx: 0, tx: 0, fwdF: 0, fwdD: 0, dup: 0 }; S.seen[id] = new Set(); }
+	log(T('👋 Welcome to the mesh around Freiburg. Your laptop talks to a small LoRa radio over USB; Mia\'s phone uses Bluetooth. The 📡 repeaters on hills and roofs pass packets on. You already know Mia\'s key, but nobody knows a path yet.',
+		'👋 Willkommen im Mesh rund um Freiburg. Dein Laptop spricht per USB mit einem kleinen LoRa-Funkgerät, Mias Telefon per Bluetooth. Die 📡 Repeater auf Bergen und Dächern geben Pakete weiter. Mias Schlüssel kennst du schon, aber einen Pfad kennt noch niemand.'));
+	log(T('Try it: write to Mia and watch which repeaters light up.', 'Probier es: Schreib Mia und schau, welche Repeater aufleuchten.'));
+	renderAll();
+}
+
+/* ---------- timing ---------- */
+function after(ms, fn) {
+	const g = gen;
+	const t = setTimeout(() => {
+		timers.delete(t);
+		if (g === gen) fn();
+	}, ms / speed);
+	timers.set(t, true);
+	return t;
+}
+function cancel(t) { if (t && timers.has(t)) { clearTimeout(t); timers.delete(t); } }
+const busy = () => flights.length > 0 || timers.size > 0;
+function whenIdle(fn, late) { idleHooks.push({ fn, late: !!late }); }
+
+function ripple(id, color) {
+	const n = NODES[id];
+	const c = svgEl('circle', { cx: n.x, cy: n.y, r: 26, fill: 'none', stroke: color, 'stroke-width': 3 }, document.getElementById('g-fx'));
+	flights.push({ ripple: c, t0: performance.now(), dur: (reducedMotion ? 60 : AIR) / speed });
+}
+function flyDot(from, to, kind, onArrive) {
+	const k = KIND[kind];
+	const g = svgEl('g', {}, document.getElementById('g-fx'));
+	svgEl('circle', { r: 11, fill: 'var(--card)', stroke: k.color, 'stroke-width': 2 }, g);
+	svgEl('text', { 'font-size': 12, 'font-weight': 700, fill: k.color }, g).textContent = k.label;
+	const g0 = gen;
+	flights.push({ g, from, to, t0: performance.now(), dur: (reducedMotion ? 60 : AIR) / speed, done: () => { if (g0 === gen) onArrive(); } });
+}
+function pingNode(id) {
+	const g = els.nodes[id] && els.nodes[id].g;
+	if (!g) return;
+	g.classList.remove('ping'); void g.getBBox(); g.classList.add('ping');
+	setTimeout(() => g.classList.remove('ping'), 520);
+}
+function tick(now) {
+	for (let i = flights.length - 1; i >= 0; i--) {
+		const f = flights[i];
+		const k = Math.min(1, (now - f.t0) / f.dur);
+		if (f.ripple) {
+			f.ripple.setAttribute('r', 26 + 36 * k);
+			f.ripple.setAttribute('opacity', 1 - k);
+			if (k >= 1) { f.ripple.remove(); flights.splice(i, 1); }
+			continue;
+		}
+		const A = NODES[f.from], B = NODES[f.to];
+		const e = k < .5 ? 2 * k * k : 1 - Math.pow(-2 * k + 2, 2) / 2;
+		f.g.setAttribute('transform', `translate(${A.x + (B.x - A.x) * e},${A.y + (B.y - A.y) * e})`);
+		if (k >= 1) { f.g.remove(); flights.splice(i, 1); f.done(); }
+	}
+	const b = busy();
+	if (b !== wasBusy) {
+		wasBusy = b;
+		if (!b) {
+			const hooks = idleHooks; idleHooks = [];
+			for (const h of hooks.filter((x) => !x.late)) h.fn();
+			for (const h of hooks.filter((x) => x.late)) h.fn();
+		}
+		renderAll();
+	}
+	requestAnimationFrame(tick);
+}
+
+/* ---------- radio ---------- */
+function newPacket(o) { return { uid: ++S.uid, path: [], ...o }; }
+function countTx(id, pkt) {
+	S.stats[id].tx++;
+	if (S.action) { S.action.tx++; if (isRep(id)) S.action.rep++; if (id === S.action.by) S.action.own++; }
+	const m = pkt.msgId && S.msgs[pkt.msgId];
+	if (m) m.tx++;
+	renderAirStatus();
+}
+function transmit(id, pkt) {
+	if (NODES[id].off) return;
+	countTx(id, pkt);
+	ripple(id, KIND[pkt.kind].color);
+	pingNode(id);
+	for (const n of nbrs(id)) {
+		if (NODES[n].off) continue;
+		const l = linkOf(id, n);
+		const elx = els.edges.get(l);
+		if (elx) { elx.classList.add('lit'); setTimeout(() => elx.classList.remove('lit'), AIR / speed); }
+		flyDot(id, n, pkt.kind, () => receive(n, { ...pkt, path: [...pkt.path] }, id));
+	}
+}
+function send(id, pkt) {
+	S.seen[id].add(pkt.uid);
+	transmit(id, pkt);
+}
+function receive(id, pkt, from) {
+	if (NODES[id].off) return;
+	const st = S.stats[id];
+	st.rx++;
+	if (pkt.origin === id) S.echoes[pkt.uid] = (S.echoes[pkt.uid] || 0) + 1;
+	const seen = S.seen[id];
+	if (pkt.route === 'direct') {
+		if (pkt.path.length) {
+			if (isRep(id) && pkt.path[0] === id && !seen.has(pkt.uid)) {
+				seen.add(pkt.uid);
+				pkt.path.shift();
+				st.fwdD++;
+				const m = pkt.msgId && S.msgs[pkt.msgId];
+				if (m && pkt.kind === m.kind && !m.hopLogged.has(id)) {
+					m.hopLogged.add(id);
+					log(T(`🔁 ${nm(id)} (${H(id)}) is next in the path. It crosses itself off and repeats right away.`,
+						`🔁 ${nm(id)} (${H(id)}) steht vorne im Pfad. Er streicht sich und wiederholt sofort.`));
+				}
+				after(DIRECT_DELAY, () => transmit(id, pkt));
+			}
+			return;
+		}
+		if (pkt.to === id && !seen.has(pkt.uid)) { seen.add(pkt.uid); deliver(id, pkt); }
+		return;
+	}
+	if (seen.has(pkt.uid)) { st.dup++; return; }
+	seen.add(pkt.uid);
+	const forMe = pkt.to === id;
+	if (forMe) deliver(id, pkt);
+	else if (pkt.kind === 'grp') hearChannel(id, pkt);
+	else if (pkt.kind === 'advert') hearAdvert(id, pkt);
+	if (isRep(id) && !forMe && pkt.path.length < 63) {
+		const p2 = { ...pkt, path: [...pkt.path, id] };
+		st.fwdF++;
+		after(40 + Math.floor(Math.random() * 5) * SLOT, () => transmit(id, p2));
+	}
+}
+
+/* ---------- messages ---------- */
+function startAction(by) { S.action = { by, tx: 0, rep: 0, own: 0 }; }
+function pick(key) {
+	const list = SAY[key];
+	S.said[key] = (S.said[key] || 0) + 1;
+	return list[(S.said[key] - 1) % list.length];
+}
+function contact(a, b) { return S.contacts[a] && S.contacts[a][b]; }
+function sendDM(from, to, kind, text, o = {}) {
+	const m = { id: ++S.msgSeq, kind, from, to, text, tries: 0, tx: 0, done: false, timer: null, hopLogged: new Set(), maxTries: o.maxTries || MAX_TRIES, postIdx: o.postIdx };
+	S.msgs[m.id] = m;
+	tryDM(m);
+	return m;
+}
+function tryDM(m) {
+	m.tries++;
+	const c = contact(m.from, m.to);
+	let route = c && c.path && m.tries < m.maxTries ? 'direct' : 'flood';
+	if (m.maxTries === 1 && c && c.path) route = 'direct';
+	let switched = false;
+	if (route === 'flood' && c && c.path && m.tries > 1) {
+		c.path = null;
+		switched = true;
+		log(T(`🌊 Attempt ${m.tries} of ${m.maxTries}: ${m.from === 'you' ? 'your app forgets' : `${nm(m.from)}'s app forgets`} the path and floods instead (the default; it can be switched off).`,
+			`🌊 Versuch ${m.tries} von ${m.maxTries}: ${m.from === 'you' ? 'Deine App vergisst' : `${nm(m.from)}s App vergisst`} den Pfad und flutet stattdessen (Standard, lässt sich abschalten).`));
+	}
+	const pkt = newPacket({ kind: m.kind, from: m.from, to: m.to, origin: m.from, route, msgId: m.id, text: m.text, path: route === 'direct' ? [...c.path] : [], hops0: route === 'direct' ? c.path.length : 0 });
+	m.route = route;
+	if (m.tries === 1) logSend(m, pkt);
+	else if (route === 'direct') {
+		log(T(`⌛ No ACK yet. Attempt ${m.tries} of ${m.maxTries}, again along ${pathTxt(pkt.path)}.`,
+			`⌛ Noch kein ACK. Versuch ${m.tries} von ${m.maxTries}, wieder über ${pathTxt(pkt.path)}.`));
+	} else if (!switched) {
+		log(T(`⌛ No ACK yet. Attempt ${m.tries} of ${m.maxTries}, another flood.`, `⌛ Noch kein ACK. Versuch ${m.tries} von ${m.maxTries}, noch eine Flut.`));
+	}
+	send(m.from, pkt);
+	const wait = route === 'direct' ? (pkt.path.length + 1) * 2 * (AIR + DIRECT_DELAY + 160) + 3000 : TIMEOUT;
+	m.timer = after(wait, () => {
+		if (m.done) return;
+		if (m.tries < m.maxTries) tryDM(m);
+		else failDM(m);
+	});
+	renderAll();
+}
+function logSend(m, pkt) {
+	const text = m.text ? tr(m.text) : '';
+	const route = pkt.route === 'direct'
+		? T(` It goes out directly along ${pathTxt(pkt.path)}: only those repeaters repeat it, all others stay quiet.`,
+			` Es geht direkt über ${pathTxt(pkt.path)} raus: Nur diese Repeater wiederholen, alle anderen bleiben still.`)
+		: T(' No path is known yet, so it goes out as a flood: every repeater that hears it repeats it once.',
+			' Noch ist kein Pfad bekannt, also geht es als Flut raus: Jeder Repeater, der es hört, wiederholt es einmal.');
+	let head;
+	if (m.kind === 'txt') head = T(`✉️ ${m.from === 'you' ? 'You write' : `${nm(m.from)} writes`} “${text}” to ${m.to === 'you' ? 'you' : nm(m.to)}. The radio encrypts it with the key only the two share.`,
+		`✉️ ${m.from === 'you' ? 'Du schreibst' : `${nm(m.from)} schreibt`} „${text}“ an ${m.to === 'you' ? 'dich' : nm(m.to)}. Das Funkgerät verschlüsselt es mit dem Schlüssel, den nur die beiden teilen.`);
+	else if (m.kind === 'login') head = T(`🔑 ${nm(m.from)}'s app logs in to the room server (guest password “hello”) and asks for everything since her last visit.`,
+		`🔑 ${nm(m.from)}s App meldet sich beim Room-Server an (Gastpasswort „hello“) und fragt nach allem seit ihrem letzten Besuch.`);
+	else if (m.kind === 'post') head = T(`📝 You post “${text}” to the room server.`, `📝 Du schreibst „${text}“ in den Room-Server.`);
+	else head = T(`📬 The room server pushes a post to ${nm(m.to)}.`, `📬 Der Room-Server schiebt einen Beitrag zu ${nm(m.to)}.`);
+	log(m.kind === 'push' ? head : T(head.en + route.en, head.de + route.de));
+}
+function failDM(m) {
+	m.done = true;
+	if (m.kind === 'push') {
+		log(T(`📭 ${nm(m.to)} doesn't answer. The room server keeps the post as “unseen” for her and hands it over at her next login.`,
+			`📭 ${nm(m.to)} antwortet nicht. Der Room-Server merkt sich den Beitrag als „ungesehen“ und gibt ihn bei ihrer nächsten Anmeldung heraus.`));
+		S.room.pushing[m.to] = false;
+		renderAll();
+		return;
+	}
+	const reason = NODES[m.to].off
+		? T(` ${nm(m.to)}'s radio is off. MeshCore keeps no mailbox for direct messages; use a room server for that.`,
+			` ${nm(m.to)}s Funkgerät ist aus. Für Direktnachrichten gibt es in MeshCore keinen Briefkasten, dafür gibt es Room-Server.`)
+		: !contact(m.to, m.from)
+			? T(` ${nm(m.to)} got the packet but can't decrypt it: she doesn't know ${m.from === 'you' ? 'your' : `${nm(m.from)}'s`} public key yet. ${m.from === 'you' ? 'Send an advert!' : ''}`,
+				` ${nm(m.to)} hat das Paket bekommen, kann es aber nicht entschlüsseln: Sie kennt ${m.from === 'you' ? 'deinen' : `${nm(m.from)}s`} öffentlichen Schlüssel noch nicht. ${m.from === 'you' ? 'Schick ein Advert!' : ''}`)
+			: T(' No way through the mesh right now.', ' Gerade gibt es keinen Weg durchs Mesh.');
+	log(T(`✗ Not delivered after ${m.tries} attempts.${reason.en}`, `✗ Nach ${m.tries} Versuchen nicht zugestellt.${reason.de}`));
+	renderAll();
+}
+function ackMsg(id, by) {
+	const m = S.msgs[id];
+	if (!m || m.done) return;
+	m.done = true;
+	cancel(m.timer);
+	pingNode(m.from);
+	if (m.kind === 'push') {
+		S.room.members[m.to].seen = Math.max(S.room.members[m.to].seen, m.postIdx + 1);
+		continueRoomPush(m.to);
+		return;
+	}
+	whenIdle(() => {
+		const tx = m.tx;
+		log(T(`✅ ${m.kind === 'login' ? 'Logged in' : 'Delivered'} (ACK). This took ${txTxt(tx)} in total, ${m.route === 'direct' ? 'all of them along one path' : 'most of them flood repeats'}.`,
+			`✅ ${m.kind === 'login' ? 'Angemeldet' : 'Zugestellt'} (ACK). Das hat insgesamt ${txTxt(tx, true)} gekostet, ${m.route === 'direct' ? 'alle entlang eines Pfads' : 'die meisten davon Flut-Wiederholungen'}.`));
+	});
+	renderAll();
+}
+
+/* what the destination does */
+function deliver(id, pkt) {
+	pingNode(id);
+	if (DM_KINDS.includes(pkt.kind)) {
+		if (!contact(id, pkt.from) && !(pkt.kind === 'login' && id === 'room')) {
+			log(T(`🔒 ${nm(id)} receives a packet addressed to her hash ${H(id)}, but she has no contact whose key opens it. It stays unreadable, and no ACK goes back.`,
+				`🔒 ${nm(id)} empfängt ein Paket an ihren Hash ${H(id)}, hat aber keinen Kontakt, dessen Schlüssel es öffnet. Es bleibt unlesbar, und kein ACK geht zurück.`));
+			return;
+		}
+		if (pkt.kind === 'login' && id === 'room' && !S.contacts.room[pkt.from]) S.contacts.room[pkt.from] = { path: null };
+		const m = S.msgs[pkt.msgId];
+		const hops = pkt.route === 'flood' ? pkt.path.length : pkt.hops0;
+		if (m && !m.arrived) {
+			m.arrived = true;
+			if (pkt.kind === 'txt') {
+				S.inbox[id].push({ from: pkt.from, text: pkt.text });
+				log(pkt.route === 'flood'
+					? T(`🎯 Arrived at ${nm(id)} after ${hopsTxt(hops)}. The packet now carries the path it took: ${pathTxt(pkt.path)}. Duplicates from other repeaters are dropped.`,
+						`🎯 Bei ${nm(id)} angekommen nach ${hopsTxt(hops)}. Das Paket trägt jetzt den Weg, den es genommen hat: ${pathTxt(pkt.path)}. Doppelte von anderen Repeatern werden verworfen.`)
+					: T(`🎯 Arrived at ${id === 'you' ? 'your radio' : nm(id)} after ${hopsTxt(hops)}.`, `🎯 Bei ${id === 'you' ? 'deinem Funkgerät' : nm(id)} angekommen nach ${hopsTxt(hops)}.`));
+			} else if (pkt.kind === 'post') {
+				S.room.posts.push({ by: pkt.from, text: pkt.text });
+				log(T(`🗂️ The room server stores the post (it keeps the latest ones) and will push it to every member.`,
+					`🗂️ Der Room-Server speichert den Beitrag (er hebt die neuesten auf) und schiebt ihn an jedes Mitglied.`));
+			} else if (pkt.kind === 'push') {
+				const post = S.room.posts[m.postIdx];
+				S.inbox[id].push({ from: 'room', by: post.by, text: post.text });
+				log(T(`📬 ${nm(id)} gets the post “${tr(post.text)}” from the room server.`, `📬 ${nm(id)} bekommt den Beitrag „${tr(post.text)}“ vom Room-Server.`));
+			}
+		}
+		if (pkt.route === 'flood') {
+			if (m && !m.pathLogged) {
+				m.pathLogged = true;
+				log(T(`🧭 ${id === 'you' ? 'Your radio' : nm(id)} sends that path back together with the ACK. This answer floods too, so it surely finds its way.`,
+					`🧭 ${id === 'you' ? 'Dein Funkgerät' : nm(id)} schickt diesen Pfad zusammen mit dem ACK zurück. Auch diese Antwort flutet, damit sie sicher ankommt.`));
+			}
+			const p = newPacket({ kind: 'path', from: id, to: pkt.from, origin: id, msgId: pkt.msgId, carried: [...pkt.path], route: 'flood' });
+			after(150, () => send(id, p));
+		} else {
+			const back = contact(id, pkt.from).path;
+			const a = newPacket({ kind: 'ack', from: id, to: pkt.from, origin: id, msgId: pkt.msgId, route: back ? 'direct' : 'flood', path: back ? [...back] : [], hops0: back ? back.length : 0 });
+			after(150, () => send(id, a));
+		}
+		if (pkt.kind === 'login' && id === 'room' && m && !m.roomHandled) {
+			m.roomHandled = true;
+			S.room.members[pkt.from] = S.room.members[pkt.from] || { seen: 0 };
+			S.room.members[pkt.from].active = true;
+			whenIdle(() => startRoomPush(pkt.from, true), true);
+		}
+		if (pkt.kind === 'post' && id === 'room' && m && !m.roomHandled) {
+			m.roomHandled = true;
+			S.room.members[pkt.from].seen = S.room.posts.length;
+			whenIdle(() => { for (const mem in S.room.members) if (mem !== pkt.from && S.room.members[mem].active) startRoomPush(mem, false); }, true);
+		}
+		return;
+	}
+	if (pkt.kind === 'path' || pkt.kind === 'path2') {
+		const c = contact(id, pkt.from);
+		if (!c) return;
+		c.path = [...pkt.carried];
+		log(pkt.kind === 'path'
+			? T(`📒 ${id === 'you' ? 'Your radio' : nm(id)} stores the path ${pathTxt(c.path)} for ${pkt.from === 'you' ? 'you' : nm(pkt.from)}. From now on it puts this path into every packet.`,
+				`📒 ${id === 'you' ? 'Dein Funkgerät' : nm(id)} speichert den Pfad ${pathTxt(c.path)} für ${pkt.from === 'you' ? 'dich' : nm(pkt.from)}. Ab jetzt steckt es diesen Pfad in jedes Paket.`)
+			: T(`📒 ${id === 'you' ? 'Your radio' : nm(id)} now knows the way back too: ${pathTxt(c.path)}.`,
+				`📒 ${id === 'you' ? 'Dein Funkgerät' : nm(id)} kennt jetzt auch den Rückweg: ${pathTxt(c.path)}.`));
+		if (pkt.kind === 'path') {
+			ackMsg(pkt.msgId, id);
+			if (pkt.route === 'flood') {
+				const p2 = newPacket({ kind: 'path2', from: id, to: pkt.from, origin: id, carried: [...pkt.path], route: 'direct', path: [...c.path], hops0: c.path.length });
+				after(150, () => send(id, p2));
+			}
+		}
+		renderAll();
+		return;
+	}
+	if (pkt.kind === 'ack') { ackMsg(pkt.msgId, id); return; }
+}
+function hearChannel(id, pkt) {
+	if (!isComp(id) || id === pkt.origin) return;
+	const ch = CHANNELS[pkt.ch];
+	if (ch.members.includes(id)) {
+		S.inbox[id].push({ ch: pkt.ch, from: pkt.from, text: pkt.text });
+		log(T(`📣 ${id === 'you' ? 'You read' : `${nm(id)} reads`} “${NODES[pkt.from].name.en}: ${pkt.text.en}” in ${ch.name} (${hopsTxt(pkt.path.length)}). The name in front is just text; nothing proves who wrote it.`,
+			`📣 ${id === 'you' ? 'Du liest' : `${nm(id)} liest`} „${NODES[pkt.from].name.de}: ${pkt.text.de}“ in ${ch.name} (${hopsTxt(pkt.path.length)}). Der Name vorne ist nur Text; nichts beweist, wer es geschrieben hat.`));
+	} else {
+		log(T(`🔒 ${nm(id)}'s ${NODES[id].app} hears a ${ch.name} packet but has no key for that channel. It can't read it, and as a companion it doesn't pass it on.`,
+			`🔒 ${nm(id)}s ${NODES[id].app} hört ein Paket aus ${ch.name}, hat aber keinen Schlüssel für den Kanal. Sie kann es nicht lesen und gibt es als Companion auch nicht weiter.`));
+	}
+}
+function hearAdvert(id, pkt) {
+	if (id === pkt.origin) return;
+	if (isComp(id) || id === 'room') {
+		const known = S.contacts[id][pkt.from];
+		if (!known) {
+			S.contacts[id][pkt.from] = { path: null };
+			S.action && (S.action.learned = (S.action.learned || 0) + 1);
+			S.action && (S.action.who = [...(S.action.who || []), id]);
+		}
+	} else {
+		S.action && (S.action.reps = (S.action.reps || 0) + 1);
+	}
+}
+
+/* ---------- user actions ---------- */
+function actDM(from, to) {
+	if (busy()) return;
+	if (NODES[from].off) return;
+	if (!contact(from, to)) {
+		log(T(`🤷 ${from === 'you' ? 'You don\'t' : `${nm(from)} doesn't`} have ${nm(to)}'s public key yet, so there is nothing to encrypt for. Wait for an advert from ${nm(to)} (or scan her QR code).`,
+			`🤷 ${from === 'you' ? 'Du hast' : `${nm(from)} hat`} ${nm(to)}s öffentlichen Schlüssel noch nicht, also gibt es nichts, wofür verschlüsselt werden kann. Warte auf ein Advert von ${nm(to)} (oder scanne ihren QR-Code).`));
+		renderAll();
+		return;
+	}
+	startAction(from);
+	sendDM(from, to, 'txt', pick(`${from}>${to}`));
+}
+function actChannel(from, ch) {
+	if (busy() || NODES[from].off) return;
+	startAction(from);
+	const text = pick(`${from}>${ch}`);
+	const pkt = newPacket({ kind: 'grp', ch, from, origin: from, route: 'flood', text });
+	log(T(`📣 ${from === 'you' ? 'You send' : `${nm(from)} sends`} “${text.en}” to ${CHANNELS[ch].name}. Channels have no path and no ACK: it always floods, encrypted with the channel's shared key.`,
+		`📣 ${from === 'you' ? 'Du schickst' : `${nm(from)} schickt`} „${text.de}“ an ${CHANNELS[ch].name}. Kanäle haben keinen Pfad und kein ACK: Es flutet immer, verschlüsselt mit dem gemeinsamen Kanalschlüssel.`));
+	send(from, pkt);
+	const a = S.action;
+	whenIdle(() => {
+		const e = S.echoes[pkt.uid] || 0;
+		log(T(`📊 ${txTxt(a.tx)} for one channel message. ${from === 'you' ? 'Your' : `${nm(from)}'s`} radio heard it repeated ${e}×: that's the only sign it went out. ${CHANNELS[ch].name === 'Public' ? 'Everyone has the Public key, so everyone could read it.' : `Anyone who guesses the name ${CHANNELS[ch].name} can compute its key.`}`,
+			`📊 ${txTxt(a.tx, true)} für eine Kanalnachricht. ${from === 'you' ? 'Dein' : `${nm(from)}s`} Funkgerät hat sie ${e}× wiederholt gehört: Das ist das einzige Zeichen, dass sie rausging. ${CHANNELS[ch].name === 'Public' ? 'Den Public-Schlüssel hat jeder, also könnte jeder mitlesen.' : `Wer den Namen ${CHANNELS[ch].name} errät, kann den Schlüssel ausrechnen.`}`));
+	});
+	renderAll();
+}
+function actAdvert(from) {
+	if (busy() || NODES[from].off) return;
+	startAction(from);
+	const pkt = newPacket({ kind: 'advert', from, origin: from, route: 'flood' });
+	log(T(`📡 ${from === 'you' ? 'You send' : `${nm(from)} sends`} a flood advert: name, type, position and public key, signed with the secret key. Repeaters pass it on; everyone who hears it can add ${from === 'you' ? 'you' : nm(from)} as a contact.`,
+		`📡 ${from === 'you' ? 'Du schickst' : `${nm(from)} schickt`} ein Flut-Advert: Name, Typ, Position und öffentlicher Schlüssel, mit dem geheimen Schlüssel unterschrieben. Repeater geben es weiter; wer es hört, kann ${from === 'you' ? 'dich' : nm(from)} als Kontakt speichern.`));
+	send(from, pkt);
+	const a = S.action;
+	whenIdle(() => {
+		const who = (a.who || []).map(nm).join(', ');
+		log(who
+			? T(`📇 New contact for: ${who}. They can now encrypt for ${from === 'you' ? 'you' : nm(from)}. (${txTxt(a.tx)}.)`, `📇 Neuer Kontakt bei: ${who}. Sie können jetzt für ${from === 'you' ? 'dich' : nm(from)} verschlüsseln. (${txTxt(a.tx, true)}.)`)
+			: T(`📇 Nobody new learned the key: everyone in reach knew it already. (${txTxt(a.tx)}.)`, `📇 Niemand hat den Schlüssel neu gelernt: Alle in Reichweite kannten ihn schon. (${txTxt(a.tx, true)}.)`));
+	});
+	renderAll();
+}
+function actPost() {
+	if (busy() || NODES.you.off) return;
+	startAction('you');
+	sendDM('you', 'room', 'post', pick('you>room'));
+}
+function actLogin(who) {
+	if (busy() || NODES[who].off) return;
+	startAction(who);
+	sendDM(who, 'room', 'login', null);
+}
+function startRoomPush(member, onLogin) {
+	if (NODES.room.off) return;
+	const mem = S.room.members[member];
+	const unseen = S.room.posts.length - mem.seen;
+	if (onLogin) {
+		log(unseen
+			? T(`🗂️ The room server has ${unseen} unseen post${unseen === 1 ? '' : 's'} for ${nm(member)} and pushes ${unseen === 1 ? 'it' : 'them one by one'} (at most the last 32).`,
+				`🗂️ Der Room-Server hat ${unseen} ungesehene${unseen === 1 ? 'n Beitrag' : ' Beiträge'} für ${nm(member)} und schiebt ${unseen === 1 ? 'ihn' : 'sie einzeln'} hinterher (höchstens die letzten 32).`)
+			: T(`🗂️ Nothing new in the room for ${nm(member)}.`, `🗂️ Für ${nm(member)} gibt es nichts Neues im Raum.`));
+	}
+	if (unseen > 0) continueRoomPush(member);
+}
+function continueRoomPush(member) {
+	const mem = S.room.members[member];
+	if (mem.seen >= S.room.posts.length) { S.room.pushing[member] = false; return; }
+	S.room.pushing[member] = true;
+	const idx = Math.max(mem.seen, S.room.posts.length - 32);
+	after(300, () => sendDM('room', member, 'push', null, { maxTries: 1, postIdx: idx }));
+}
+function toggleNode(id) {
+	if (busy()) return;
+	NODES[id].off = !NODES[id].off;
+	if (isRep(id)) {
+		log(NODES[id].off
+			? T(`🔌 ${nm(id)} (${H(id)}) is switched off. Paths through it still sit in the contacts; nobody notices until a message fails.`,
+				`🔌 ${nm(id)} (${H(id)}) ist ausgeschaltet. Pfade darüber stehen weiter in den Kontakten; das merkt erst jemand, wenn eine Nachricht scheitert.`)
+			: T(`🔌 ${nm(id)} (${H(id)}) is back on.`, `🔌 ${nm(id)} (${H(id)}) ist wieder an.`));
+	} else {
+		log(NODES[id].off
+			? T(`📴 ${nm(id)}'s radio is off. Nobody can reach ${id === 'you' ? 'you' : 'her'} now, and nothing is stored for ${id === 'you' ? 'you' : 'her'} in the mesh, except on a room server.`,
+				`📴 ${nm(id)}s Funkgerät ist aus. Niemand erreicht ${id === 'you' ? 'dich' : 'sie'} jetzt, und im Mesh wird nichts für ${id === 'you' ? 'dich' : 'sie'} aufbewahrt, außer auf einem Room-Server.`)
+			: T(`📶 ${nm(id)}'s radio is back on.${S.room.members[id] ? ' To get the room posts she missed, she has to log in again.' : ''}`,
+				`📶 ${nm(id)}s Funkgerät ist wieder an.${S.room.members[id] ? ' Um verpasste Raum-Beiträge zu bekommen, muss sie sich neu anmelden.' : ''}`));
+		if (!NODES[id].off && S.room.members[id] && id !== 'you') S.room.members[id].active = false;
+	}
+	renderAll();
+}
+function toggleLink(l) {
+	if (busy()) return;
+	l.blocked = !l.blocked;
+	log(l.blocked
+		? T(`⛰️ ${nm(l.a)} and ${nm(l.b)} can't hear each other any more (a hill, a truck, interference).`, `⛰️ ${nm(l.a)} und ${nm(l.b)} hören sich nicht mehr (ein Hügel, ein Lkw, Störungen).`)
+		: T(`📶 ${nm(l.a)} and ${nm(l.b)} hear each other again.`, `📶 ${nm(l.a)} und ${nm(l.b)} hören sich wieder.`));
+	renderAll();
+}
+function forgetPaths() {
+	if (busy()) return;
+	for (const a in S.contacts) for (const b in S.contacts[a]) S.contacts[a][b].path = null;
+	log(T('🧽 All learned paths are forgotten. The next message to anyone floods again.', '🧽 Alle gelernten Pfade sind vergessen. Die nächste Nachricht an jeden flutet wieder.'));
+	renderAll();
+}
+
+/* ---------- drawing ---------- */
+const els = { nodes: {}, edges: new Map() };
+function buildMesh() {
+	const ge = document.getElementById('g-edges'), gn = document.getElementById('g-nodes');
+	for (const l of LINKS) {
+		const A = NODES[l.a], B = NODES[l.b];
+		const g = svgEl('g', { class: 'edge', tabindex: 0, role: 'button' }, ge);
+		svgEl('line', { class: 'vis', x1: A.x, y1: A.y, x2: B.x, y2: B.y }, g);
+		svgEl('line', { class: 'hit', x1: A.x, y1: A.y, x2: B.x, y2: B.y }, g);
+		svgEl('text', { class: 'cut', x: (A.x + B.x) / 2, y: (A.y + B.y) / 2 }, g).textContent = '⛰️';
+		g.addEventListener('click', () => toggleLink(l));
+		g.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); toggleLink(l); } });
+		els.edges.set(l, g);
+	}
+	for (const id in NODES) {
+		const n = NODES[id];
+		const g = svgEl('g', { class: 'node ' + n.kind, transform: `translate(${n.x},${n.y})`, tabindex: 0, role: 'button' }, gn);
+		svgEl('circle', { class: 'body', r: n.kind === 'rep' ? 22 : 24, ...(n.color ? { stroke: n.color } : {}) }, g);
+		svgEl('text', { class: 'icon' }, g).textContent = n.icon;
+		const hb = svgEl('g', { transform: 'translate(20,-19)' }, g);
+		svgEl('rect', { x: -11, y: -8, width: 22, height: 16, rx: 5, fill: n.kind === 'rep' ? 'var(--orange)' : (n.color || 'var(--dim)') }, hb);
+		svgEl('text', { class: 'hashtag' }, hb).textContent = n.hash;
+		const label = svgEl('text', { class: 'label', y: 42 }, g);
+		const sub = svgEl('text', { class: 'sub', y: 56 }, g);
+		const zz = svgEl('text', { class: 'tag', x: -24, y: -18, style: 'display:none' }, g); zz.textContent = '💤';
+		const select = () => { selected = id; renderAll(); };
+		g.addEventListener('click', select);
+		g.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); select(); } });
+		els.nodes[id] = { g, label, sub, zz };
+	}
+}
+function renderMap() {
+	for (const [l, g] of els.edges) {
+		g.classList.toggle('blocked', l.blocked);
+		g.setAttribute('aria-label', `${nm(l.a)} – ${nm(l.b)}: ${l.blocked ? (lang === 'de' ? 'blockiert, klicken zum Freigeben' : 'blocked, click to unblock') : (lang === 'de' ? 'klicken zum Blockieren' : 'click to block')}`);
+	}
+	for (const id in NODES) {
+		const n = NODES[id], e = els.nodes[id];
+		e.g.classList.toggle('off', !!n.off);
+		e.g.classList.toggle('sel', selected === id);
+		e.zz.style.display = n.off ? '' : 'none';
+		const label = n.kind === 'comp' ? `${nm(id)} · ${n.app}` : nm(id);
+		e.label.textContent = label;
+		e.sub.textContent = n.kind === 'rep' ? (lang === 'de' ? 'Repeater' : 'repeater') : n.kind === 'room' ? (lang === 'de' ? 'Room-Server' : 'room server') : (lang === 'de' ? `Companion · ${tr(n.link)}` : `companion · ${tr(n.link)}`);
+		e.g.setAttribute('aria-label', `${label}, ${e.sub.textContent}, hash ${n.hash}`);
+	}
+}
+
+/* ---------- panels ---------- */
+const FLOW = [
+	T('1. ✉️ Your app hands the text to your companion radio (USB or Bluetooth). The radio encrypts it with a key only you and Mia share (AES-128 with a 2-byte check).',
+		'1. ✉️ Deine App gibt den Text an dein Companion-Funkgerät (USB oder Bluetooth). Das verschlüsselt ihn mit einem Schlüssel, den nur du und Mia teilen (AES-128 mit 2 Byte Prüfsumme).'),
+	T('2. 🌊 The first time: flood. Every repeater that hears it repeats it once and writes its 1-byte hash into the path. Duplicates are dropped. Companions never repeat.',
+		'2. 🌊 Beim ersten Mal: Flut. Jeder Repeater, der es hört, wiederholt es einmal und schreibt seinen 1-Byte-Hash in den Pfad. Doppelte werden verworfen. Companions wiederholen nie.'),
+	T('3. 🧭 Mia\'s radio opens it and sends the collected path back together with the ACK.', '3. 🧭 Mias Funkgerät öffnet es und schickt den gesammelten Pfad mit dem ACK zurück.'),
+	T('4. 🎯 From now on your radio puts that path into every packet. Only those repeaters repeat it, each crossing itself off. The others stay quiet.',
+		'4. 🎯 Ab jetzt steckt dein Funkgerät diesen Pfad in jedes Paket. Nur diese Repeater wiederholen, jeder streicht sich dabei. Die anderen bleiben still.'),
+	T('5. ⌛ No ACK? The app tries again, and on the last try it floods to find a new path.', '5. ⌛ Kein ACK? Die App versucht es nochmal und flutet beim letzten Versuch, um einen neuen Pfad zu finden.'),
+	T('📣 Channels are different: always a flood, no ACK, and everyone with the key can read along.', '📣 Kanäle sind anders: immer eine Flut, kein ACK, und jeder mit dem Schlüssel kann mitlesen.'),
+];
+function renderInfo() {
+	const box = document.getElementById('nodeinfo');
+	const de = lang === 'de';
+	const title = `<h3>🔎 ${de ? 'Blick in den Kopf' : 'Look inside'}</h3>`;
+	if (!selected) {
+		box.innerHTML = title + `<b>${de ? 'So kommt eine Direktnachricht an' : 'How a direct message travels'}</b>` +
+			`<ol class="flow">${FLOW.map((s) => `<li>${esc(tr(s))}</li>`).join('')}</ol>` +
+			`<p class="note">${de ? 'Klick auf ein Funkgerät oder einen Repeater, um ihm in den Kopf zu schauen.' : 'Click a radio or a repeater to look into its head.'}</p>`;
+		return;
+	}
+	const n = NODES[selected], st = S.stats[selected];
+	let html = title + `<b>${n.icon} ${esc(nm(selected))}</b> <span class="hex">${n.hash}</span>`;
+	if (n.kind === 'rep') {
+		html += `<div class="note">${de
+			? `Repeater: wiederholt jede Flut einmal und hängt dabei ${n.hash} an den Pfad. Direkte Pakete wiederholt er nur, wenn ${n.hash} vorne im Pfad steht.`
+			: `Repeater: repeats every flood once and adds ${n.hash} to the path. It repeats a direct packet only if ${n.hash} is first in its path.`}</div>` +
+			`<table><tr><td class="note">${de ? 'Status' : 'State'}</td><td>${n.off ? (de ? '🔌 aus' : '🔌 off') : (de ? '✅ an' : '✅ on')}</td></tr>` +
+			`<tr><td class="note">${de ? 'Gehört' : 'Heard'}</td><td>${st.rx}</td></tr>` +
+			`<tr><td class="note">${de ? 'Flut wiederholt' : 'Flood repeats'}</td><td>${st.fwdF}</td></tr>` +
+			`<tr><td class="note">${de ? 'Direkt wiederholt' : 'Direct repeats'}</td><td>${st.fwdD}</td></tr>` +
+			`<tr><td class="note">${de ? 'Doppelte verworfen' : 'Duplicates dropped'}</td><td>${st.dup}</td></tr>` +
+			`<tr><td class="note">${de ? 'Nachbarn' : 'Neighbours'}</td><td>${nbrs(selected).map(nm).map(esc).join(', ')}</td></tr></table>` +
+			`<p class="note">${de ? 'Er kann nichts davon lesen: Er sieht nur Typ, Pfad und 1-Byte-Hashes von Ziel und Absender.' : 'It can read none of it: it only sees type, path and the 1-byte hashes of destination and sender.'}</p>` +
+			`<button type="button" class="btn" data-toggle="${selected}">${n.off ? (de ? '🔌 Einschalten' : '🔌 Switch on') : (de ? '🔌 Ausschalten' : '🔌 Switch off')}</button>`;
+	} else if (n.kind === 'room') {
+		const posts = S.room.posts.slice(-6).map((p) => `<div class="chatline"><span class="who" style="color:${NODES[p.by].color}">${esc(nm(p.by))}</span> ${esc(tr(p.text))}</div>`).join('');
+		const mem = Object.keys(S.room.members).map((m) => {
+			const u = S.room.posts.length - S.room.members[m].seen;
+			return `<tr><td>${esc(nm(m))}</td><td>${S.room.members[m].active ? (de ? 'angemeldet' : 'logged in') : (de ? 'nicht angemeldet' : 'not logged in')}${u ? ` · ${u} ${de ? 'ungesehen' : 'unseen'}` : ''}</td></tr>`;
+		}).join('');
+		html += `<div class="note">${de
+			? 'Room-Server: ein kleines schwarzes Brett im Mesh. Er hebt Beiträge auf und schiebt sie Mitgliedern zu, sobald sie sich anmelden (höchstens 32 ungesehene). Er wiederholt nicht.'
+			: 'Room server: a small notice board in the mesh. It keeps posts and pushes them to members when they log in (up to 32 unseen ones). It does not repeat.'}</div>` +
+			`<h4>${de ? 'Mitglieder' : 'Members'}</h4><table>${mem}</table>` +
+			`<h4>${de ? 'Beiträge' : 'Posts'} (${S.room.posts.length})</h4>${posts || `<p class="note">${de ? 'noch leer' : 'empty so far'}</p>`}`;
+	} else {
+		const rows = Object.keys(S.contacts[selected]).map((c) => {
+			const p = S.contacts[selected][c].path;
+			return `<tr><td><span class="swatch" style="background:${NODES[c].color || 'var(--dim)'}"></span>${esc(nm(c))}</td><td>${p ? `<span class="hex">${p.length ? p.map(H).join(' › ') : '—'}</span> ${hopsTxt(p.length)}` : `<span class="note">🌊 ${de ? 'kein Pfad: Flut' : 'no path: flood'}</span>`}</td></tr>`;
+		}).join('');
+		const chans = Object.values(CHANNELS).filter((c) => c.members.includes(selected)).map((c) => c.name).join(', ');
+		const inbox = S.inbox[selected].slice(-6).map((m) => `<div class="chatline"><span class="who" style="color:${NODES[m.from].color || 'var(--dim)'}">${m.ch ? `${CHANNELS[m.ch].name} · ` : ''}${m.by ? `🗂️ ${esc(nm(m.by))}` : esc(nm(m.from))}</span> ${esc(tr(m.text))}</div>`).join('');
+		html += `<div class="note">${de
+			? `Companion-Funkgerät mit ${n.app} (${tr(n.link)}). Wiederholt nie etwas für andere.`
+			: `Companion radio with ${n.app} (${tr(n.link)}). Never repeats anything for others.`} ${n.off ? (de ? '📴 aus' : '📴 off') : ''}</div>` +
+			`<h4>${de ? 'Kontakte und Pfade' : 'Contacts and paths'}</h4>` +
+			(rows ? `<table>${rows}</table>` : `<p class="note">${de ? 'Noch keine Kontakte: Es hat noch kein Advert gehört.' : 'No contacts yet: it hasn\'t heard an advert.'}</p>`) +
+			`<h4>${de ? 'Kanäle' : 'Channels'}</h4><p class="note" style="margin:0">${esc(chans) || '—'}</p>` +
+			`<h4>${de ? 'Nachrichten' : 'Messages'}</h4>${inbox || `<p class="note">${de ? 'noch keine' : 'none yet'}</p>`}` +
+			`<p class="note">${de ? 'Seit dem letzten Start' : 'Since start'}: ${st.tx} ${de ? 'Mal gesendet' : 'times sent'}, ${st.rx} ${de ? 'Mal gehört' : 'times heard'}.</p>`;
+	}
+	box.innerHTML = html;
+	const tb = box.querySelector('[data-toggle]');
+	if (tb) { tb.disabled = busy(); tb.addEventListener('click', () => toggleNode(tb.dataset.toggle)); }
+}
+function btn(parent, html, fn, title) {
+	const b = document.createElement('button');
+	b.type = 'button'; b.className = 'btn'; b.innerHTML = html;
+	if (title) { b.title = title; b.setAttribute('aria-label', title); }
+	b.addEventListener('click', fn);
+	parent.append(b);
+	return b;
+}
+function renderControls() {
+	const de = lang === 'de';
+	const B = busy();
+	const dm = document.getElementById('dmBtns'); dm.replaceChildren();
+	btn(dm, `<span class="dot" style="background:${NODES.you.color}"></span>${de ? 'Du → Mia' : 'You → Mia'}`, () => actDM('you', 'mia')).disabled = B || NODES.you.off;
+	btn(dm, `<span class="dot" style="background:${NODES.mia.color}"></span>${de ? 'Mia → Du' : 'Mia → You'}`, () => actDM('mia', 'you')).disabled = B || NODES.mia.off;
+	btn(dm, `<span class="dot" style="background:${NODES.you.color}"></span>${de ? 'Du → Lena' : 'You → Lena'}`, () => actDM('you', 'lena')).disabled = B || NODES.you.off;
+	const ch = document.getElementById('chBtns'); ch.replaceChildren();
+	btn(ch, `${de ? 'Du' : 'You'} → Public`, () => actChannel('you', 'pub')).disabled = B || NODES.you.off;
+	btn(ch, `Mia → #freiburg`, () => actChannel('mia', 'fr')).disabled = B || NODES.mia.off;
+	const adv = document.getElementById('advBtns'); adv.replaceChildren();
+	for (const id of ['lena', 'you']) btn(adv, `📡 ${who(id, de)}`, () => actAdvert(id), de ? `${who(id, de)} sendet ein Advert` : `${who(id, de)} sends an advert`).disabled = B || NODES[id].off;
+	const rb = document.getElementById('roomBtns'); rb.replaceChildren();
+	btn(rb, `📝 ${de ? 'Du schreibst in den Raum' : 'You post to the room'}`, actPost).disabled = B || NODES.you.off;
+	btn(rb, `🔑 ${de ? 'Mia meldet sich an' : 'Mia logs in'}`, () => actLogin('mia')).disabled = B || NODES.mia.off;
+	const dv = document.getElementById('devBtns'); dv.replaceChildren();
+	for (const id of ['mia', 'lena']) {
+		const b = btn(dv, `${NODES[id].off ? '📶' : '📴'} ${nm(id)}`, () => toggleNode(id), NODES[id].off ? (de ? `${nm(id)} einschalten` : `Switch ${nm(id)} on`) : (de ? `${nm(id)} ausschalten` : `Switch ${nm(id)} off`));
+		b.classList.toggle('on', !!NODES[id].off); b.disabled = B;
+	}
+	const rp = document.getElementById('repBtns'); rp.replaceChildren();
+	for (const id of REPEATERS) {
+		const b = btn(rp, `<span class="hex">${H(id)}</span>${NODES[id].off ? ' 🔌' : ''} ${nm(id)}`, () => toggleNode(id), NODES[id].off ? (de ? `${nm(id)} einschalten` : `Switch ${nm(id)} on`) : (de ? `${nm(id)} ausschalten` : `Switch ${nm(id)} off`));
+		b.classList.toggle('on', !!NODES[id].off); b.disabled = B;
+	}
+	document.getElementById('forgetBtn').disabled = B;
+	renderAirStatus();
+}
+function renderAirStatus() {
+	const de = lang === 'de', B = busy();
+	const a = S.action;
+	document.getElementById('airStatus').innerHTML = a
+		? (de
+			? `📊 Letzte Aktion: <b>${txTxt(a.tx, true)}</b>, davon ${a.rep} durch Repeater.${B ? ' ⏳ läuft …' : ''}`
+			: `📊 Last action: <b>${txTxt(a.tx)}</b>, ${a.rep} of them by repeaters.${B ? ' ⏳ running …' : ''}`)
+		: (de ? 'Jede Aussendung kostet Sendezeit auf dem gemeinsamen Funkkanal.' : 'Every transmission costs air time on the shared radio channel.');
+}
+function renderLog() {
+	document.getElementById('log').replaceChildren(...logItems.map((e) => { const li = document.createElement('li'); li.textContent = tr(e); return li; }));
+}
+function log(entry) {
+	logItems.unshift(entry);
+	logItems = logItems.slice(0, 80);
+	renderLog();
+}
+function renderAll() {
+	if (!S) return;
+	renderMap(); renderInfo(); renderControls(); renderLog();
+	document.getElementById('speedTxt').textContent = String(speed).replace('.', lang === 'de' ? ',' : '.') + '×';
+}
+
+/* ---------- start ---------- */
+const SPEEDS = [0.5, 1, 2, 4];
+document.getElementById('speed').addEventListener('input', (e) => { speed = SPEEDS[+e.target.value]; renderAll(); });
+document.getElementById('forgetBtn').addEventListener('click', forgetPaths);
+document.getElementById('resetBtn').addEventListener('click', resetGame);
+buildMesh();
+resetGame();
+const urlLang = new URLSearchParams(location.search).get('lang');
+let stored = null; try { stored = localStorage.getItem('lang'); } catch (e) {}
+setLang(urlLang || stored || ((navigator.language || 'en').toLowerCase().startsWith('de') ? 'de' : 'en'));
+requestAnimationFrame(tick);
+</script>
+</body>
+</html>

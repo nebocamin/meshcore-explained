@@ -1,0 +1,1212 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MeshCore, explained with radios and repeaters</title>
+<meta name="description" content="A playful, interactive introduction to MeshCore, the LoRa mesh with repeaters, learned paths and channels – in English and German.">
+<style>
+:root {
+	color-scheme: light dark;
+	--bg: #f2f5fb; --card: #ffffff; --soft: #e9eef8; --ink: #1b2433; --dim: #5b6577; --line: #d8dfec;
+	--blue: #3d6fd8; --teal: #2a9d8f; --pink: #e05f86; --violet: #8a6fdf; --orange: #e98a3a; --yellow: #d9a21b; --red: #d64545; --green: #2f9e5b;
+	--shadow: 0 1px 2px rgba(20, 40, 80, .05), 0 6px 24px rgba(20, 40, 80, .07);
+}
+@media (prefers-color-scheme: dark) {
+	:root { --bg: #10141c; --card: #19202b; --soft: #212a37; --ink: #e6ecf5; --dim: #9fb0c6; --line: #2d3747; --shadow: none; }
+}
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+html { scroll-behavior: smooth; }
+body { margin: 0; background: var(--bg); color: var(--ink); font: 17px/1.6 system-ui, -apple-system, "Segoe UI", sans-serif; }
+html.de body [lang="en"], html.en body [lang="de"] { display: none !important; }
+a { color: var(--blue); }
+code, .mono, pre { font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace; font-size: .9em; }
+header.top { position: sticky; top: 0; z-index: 10; display: flex; align-items: center; justify-content: space-between; gap: 1rem; padding: .6rem 1.2rem; background: color-mix(in srgb, var(--bg) 88%, transparent); backdrop-filter: blur(8px); border-bottom: 1px solid var(--line); }
+header.top .brand { font-weight: 700; text-decoration: none; color: var(--ink); white-space: nowrap; }
+header.top nav { display: flex; gap: 1rem; flex-wrap: wrap; font-size: .9rem; }
+header.top nav a { color: var(--dim); text-decoration: none; }
+header.top nav a:hover { color: var(--ink); }
+@media (max-width: 760px) { header.top nav { display: none; } }
+.lang { display: inline-flex; border: 1px solid var(--line); border-radius: 999px; overflow: hidden; flex: none; }
+.lang button { border: 0; margin: 0; padding: .3rem .75rem; background: transparent; color: var(--dim); font: inherit; font-size: .85rem; font-weight: 700; cursor: pointer; }
+.lang button[aria-pressed="true"] { background: var(--ink); color: var(--bg); }
+main { max-width: 62rem; margin: auto; padding: 0 1.2rem 5rem; }
+section { margin: 4.5rem 0; }
+h1 { font-size: clamp(2rem, 5vw, 3.2rem); line-height: 1.15; margin: 0 0 1rem; letter-spacing: -.02em; }
+h2 { font-size: clamp(1.5rem, 3.4vw, 2.1rem); line-height: 1.2; margin: 0 0 .8rem; letter-spacing: -.01em; }
+h2 .num { display: inline-grid; place-items: center; width: 2.2rem; height: 2.2rem; margin-right: .5rem; border-radius: 50%; background: var(--ink); color: var(--bg); font-size: 1.1rem; vertical-align: .2rem; }
+h3 { font-size: 1.1rem; margin: 0 0 .4rem; }
+p.lead { font-size: 1.2rem; color: var(--dim); max-width: 44rem; }
+.dim { color: var(--dim); }
+.card { background: var(--card); border: 1px solid var(--line); border-radius: 1rem; padding: 1.3rem; box-shadow: var(--shadow); }
+.grid { display: grid; gap: 1rem; grid-template-columns: repeat(auto-fill, minmax(15rem, 1fr)); }
+.grid.two { grid-template-columns: repeat(auto-fill, minmax(20rem, 1fr)); }
+.special .grid { grid-template-columns: repeat(auto-fill, minmax(13.5rem, 1fr)); }
+.btn { display: inline-flex; align-items: center; gap: .4rem; padding: .55rem 1rem; margin: .25rem .3rem .25rem 0; border: 1px solid var(--line); border-radius: 999px; background: var(--card); color: var(--ink); font: inherit; font-size: .95rem; cursor: pointer; transition: transform .1s, border-color .15s; }
+.btn:hover:not(:disabled) { border-color: var(--ink); }
+.btn:active:not(:disabled) { transform: scale(.96); }
+.btn:disabled { opacity: .45; cursor: default; }
+.btn.primary { background: var(--ink); color: var(--bg); border-color: var(--ink); font-weight: 600; }
+.btn.small { font-size: .85rem; padding: .35rem .8rem; }
+.btn[aria-pressed="true"] { border-color: var(--blue); background: color-mix(in srgb, var(--blue) 14%, var(--card)); }
+.note { font-size: .9rem; color: var(--dim); }
+.callout { border-left: 4px solid var(--orange); background: var(--soft); padding: .8rem 1rem; border-radius: 0 .6rem .6rem 0; }
+.callout.warn { border-left-color: var(--red); }
+.hex { font-family: ui-monospace, Menlo, Consolas, monospace; font-size: .9em; background: var(--soft); border-radius: .3rem; padding: 0 .3rem; }
+
+/* hero */
+.hero { display: grid; grid-template-columns: 1.3fr 1fr; gap: 2rem; align-items: center; margin-top: 3rem; }
+.hero svg { width: 100%; height: auto; }
+.hero .chips { display: flex; flex-wrap: wrap; gap: .5rem; margin-top: 1.2rem; }
+.chip { padding: .3rem .8rem; border-radius: 999px; background: var(--soft); font-size: .9rem; }
+@media (max-width: 760px) { .hero { grid-template-columns: 1fr; } .hero svg { max-width: 22rem; margin: auto; } }
+
+/* identity */
+.keygrid { display: grid; grid-template-columns: repeat(16, 1fr); gap: 3px; margin: .5rem 0; }
+.keygrid span { padding: .3rem 0; border-radius: .3rem; font: 600 .78rem ui-monospace, Menlo, Consolas, monospace; text-align: center; background: color-mix(in srgb, var(--blue) 12%, var(--card)); }
+.keygrid span.h { background: var(--orange); color: #fff; }
+@media (max-width: 640px) { .keygrid { grid-template-columns: repeat(8, 1fr); } }
+.bignum { font-size: clamp(1.6rem, 4vw, 2.2rem); font-weight: 800; }
+.row { display: flex; flex-wrap: wrap; gap: .3rem; align-items: center; }
+.addr { display: grid; grid-template-columns: 13rem 1fr; gap: .2rem 1rem; align-items: baseline; padding: .7rem 0; border-top: 1px solid var(--line); }
+.addr .k { font-weight: 600; }
+.addr .k small { display: block; font-weight: 400; color: var(--dim); }
+@media (max-width: 640px) { .addr { grid-template-columns: 1fr; } }
+.form { display: flex; flex-wrap: wrap; gap: .6rem 1rem; align-items: end; }
+.form label { display: flex; flex-direction: column; font-size: .85rem; color: var(--dim); font-weight: 600; }
+.form input[type=text], .form select { font: inherit; font-size: .95rem; padding: .35rem .6rem; border: 1px solid var(--line); border-radius: .5rem; background: var(--soft); color: var(--ink); }
+.form input[type=text] { font-family: ui-monospace, Menlo, Consolas, monospace; width: 12rem; }
+.bytebar { display: flex; height: 1.9rem; border-radius: .5rem; overflow: hidden; margin: .6rem 0 .3rem; font-size: .75rem; font-weight: 700; color: #fff; }
+.bytebar div { display: flex; align-items: center; justify-content: center; white-space: nowrap; overflow: hidden; min-width: 0; }
+.legend { display: flex; flex-wrap: wrap; gap: .3rem 1rem; font-size: .85rem; color: var(--dim); }
+.legend i { display: inline-block; width: .9rem; height: .9rem; border-radius: .2rem; vertical-align: -.1rem; margin-right: .3rem; }
+input[type=range] { width: 100%; accent-color: var(--blue); }
+table.prob { width: 100%; border-collapse: collapse; margin-top: .6rem; table-layout: fixed; }
+table.prob td:first-child { width: 45%; overflow-wrap: anywhere; }
+table.prob td:last-child { width: 5.5rem; }
+table.prob td { padding: .45rem .3rem; border-top: 1px solid var(--line); }
+table.prob td:last-child { text-align: right; font-weight: 700; white-space: nowrap; }
+.meter { height: .6rem; border-radius: 999px; background: var(--soft); overflow: hidden; }
+.meter div { height: 100%; background: var(--orange); }
+
+/* playground */
+.pg-wrap { display: grid; grid-template-columns: 1fr 17rem; gap: 1rem; align-items: start; }
+.pg-wrap > * { min-width: 0; }
+.pg-left { display: flex; flex-direction: column; gap: 1rem; }
+@media (max-width: 900px) { .pg-wrap { grid-template-columns: 1fr; } }
+.map-card { padding: .6rem; }
+#pg { width: 100%; height: auto; display: block; user-select: none; -webkit-user-select: none; }
+.edge .vis { stroke: var(--orange); stroke-width: 4; stroke-dasharray: 2 8; stroke-linecap: round; opacity: .75; }
+.edge.lit .vis { stroke: var(--blue); stroke-dasharray: none; opacity: .9; stroke-width: 5; }
+.node { cursor: pointer; }
+.node.comp { cursor: default; }
+.node circle.body { fill: var(--card); stroke: var(--ink); stroke-width: 2; }
+.node.rep circle.body { stroke: var(--orange); stroke-width: 3; }
+.node.off { opacity: .35; }
+.node.ping circle.body { animation: ping .5s; }
+@keyframes ping { 40% { r: 32px; } }
+.node .icon { font-size: 21px; text-anchor: middle; dominant-baseline: central; pointer-events: none; }
+.node .label { font-size: 16px; text-anchor: middle; fill: var(--ink); font-weight: 700; paint-order: stroke; stroke: var(--card); stroke-width: 4px; stroke-linejoin: round; }
+.node .hashtag { font: 700 10.5px ui-monospace, Menlo, Consolas, monospace; text-anchor: middle; dominant-baseline: central; fill: #fff; }
+.node .tag { font-size: 15px; text-anchor: middle; dominant-baseline: central; pointer-events: none; }
+#pg-fx { pointer-events: none; }
+#pg-fx text { text-anchor: middle; dominant-baseline: central; }
+.maplegend { display: flex; flex-wrap: wrap; gap: .3rem 1.2rem; padding: .4rem .6rem 0; font-size: .85rem; color: var(--dim); }
+.maplegend svg { vertical-align: middle; margin-right: .3rem; }
+.side { display: flex; flex-direction: column; gap: 1rem; }
+.side .card { padding: 1rem; }
+.controls h3 { font-size: .8rem; text-transform: uppercase; letter-spacing: .08em; color: var(--dim); margin: .6rem 0 .2rem; }
+.controls h3:first-child { margin-top: 0; }
+#pgLog { list-style: none; margin: 0; padding: 0; font-size: .88rem; max-height: 21rem; overflow: auto; }
+#pgLog li { padding: .45rem 0; border-bottom: 1px dashed var(--line); overflow-wrap: anywhere; }
+#pgLog li:first-child { font-weight: 600; }
+#pgLog li:not(:first-child) { color: var(--dim); }
+.tally { display: grid; gap: .35rem; }
+.tally .t { display: grid; grid-template-columns: 1fr auto; gap: .2rem .6rem; align-items: center; font-size: .9rem; }
+.tally .bar { grid-column: 1 / -1; height: .55rem; border-radius: 999px; background: var(--soft); overflow: hidden; }
+.tally .bar div { height: 100%; }
+@media (max-width: 640px) { .map-card { overflow-x: auto; } #pg { min-width: 540px; } }
+
+/* envelope */
+.envelope { display: grid; grid-template-columns: 1fr 1fr; gap: 1.5rem; align-items: start; }
+@media (max-width: 760px) { .envelope { grid-template-columns: 1fr; } }
+.tabs { display: inline-flex; flex-wrap: wrap; border: 1px solid var(--line); border-radius: 1.2rem; padding: .2rem; background: var(--soft); margin: 0 .5rem .6rem 0; }
+.tabs button { border: 0; padding: .4rem .9rem; border-radius: 999px; background: transparent; color: var(--dim); font: inherit; font-size: .92rem; cursor: pointer; }
+.tabs button[aria-selected="true"] { background: var(--card); color: var(--ink); font-weight: 600; box-shadow: var(--shadow); }
+.packet { border-radius: .8rem; border: 2px solid var(--line); overflow: hidden; font-family: ui-monospace, Menlo, Consolas, monospace; font-size: .85rem; background: var(--card); }
+.packet .row { display: grid; grid-template-columns: 8.5rem 1fr; border-top: 1px solid var(--line); gap: 0; }
+.packet .row:first-child { border-top: 0; }
+.packet .row > * { padding: .5rem .7rem; }
+.packet .row b { background: var(--soft); font-weight: 600; }
+.packet .row span { word-break: break-all; }
+.packet .locked { color: var(--dim); letter-spacing: .04em; }
+.packet .open { font-family: system-ui, sans-serif; font-size: 1rem; }
+.packet .meta { color: var(--orange); }
+.packet .bad { color: var(--red); font-family: system-ui, sans-serif; font-weight: 600; }
+.packet small { display: block; font-family: system-ui, sans-serif; color: var(--dim); font-size: .8rem; word-break: normal; overflow-wrap: anywhere; }
+.packet.flip { animation: flip .45s; }
+@keyframes flip { 0% { transform: rotateX(0); } 50% { transform: rotateX(90deg); } 100% { transform: rotateX(0); } }
+@media (max-width: 520px) { .packet .row { grid-template-columns: 1fr; } }
+
+/* air time */
+.air { display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; align-items: start; }
+.air > * { min-width: 0; }
+@media (max-width: 760px) { .air { grid-template-columns: 1fr; } }
+.air label.sl { display: block; font-size: .9rem; color: var(--dim); margin: .5rem 0 0; }
+.air label.sl b { color: var(--ink); }
+.air .big { font-size: 2rem; font-weight: 800; }
+.bars { display: grid; gap: .5rem; margin-top: .6rem; }
+.bars .t { display: grid; grid-template-columns: 1fr auto; gap: .15rem .6rem; font-size: .92rem; }
+.bars .bar { grid-column: 1 / -1; height: .8rem; border-radius: 999px; background: var(--soft); overflow: hidden; }
+.bars .bar div { height: 100%; border-radius: 999px; }
+
+/* special */
+.special .card h3 { display: flex; gap: .6rem; align-items: center; }
+.special .card h3 .e { font-size: 1.6rem; }
+.special .card p { margin: .2rem 0 0; color: var(--dim); font-size: .95rem; }
+.tradeoffs ul { margin: .3rem 0 0; padding-left: 1.2rem; color: var(--dim); }
+.tradeoffs li { margin: .25rem 0; }
+
+/* compare + cake + projects */
+table.cmp { width: 100%; border-collapse: collapse; font-size: .93rem; }
+table.cmp th, table.cmp td { text-align: left; padding: .55rem .6rem; border-top: 1px solid var(--line); vertical-align: top; }
+table.cmp th { font-size: .85rem; color: var(--dim); }
+table.cmp td:first-child { font-weight: 600; }
+.tablewrap { overflow-x: auto; }
+.cake { display: grid; gap: .4rem; max-width: 40rem; margin: 1.5rem auto; }
+.cake div { padding: .7rem 1rem; border-radius: .7rem; text-align: center; font-weight: 600; }
+.cake small { display: block; font-weight: 400; opacity: .85; }
+.cake .l1 { background: color-mix(in srgb, var(--pink) 25%, var(--card)); }
+.cake .l2 { background: color-mix(in srgb, var(--violet) 25%, var(--card)); margin: 0 1.2rem; }
+.cake .l3 { background: color-mix(in srgb, var(--blue) 25%, var(--card)); margin: 0 2.4rem; }
+.cake .l4 { background: color-mix(in srgb, var(--orange) 25%, var(--card)); margin: 0 3.6rem; }
+@media (max-width: 560px) { .cake .l2, .cake .l3, .cake .l4 { margin: 0; } }
+.projects .card { display: flex; flex-direction: column; gap: .4rem; }
+.projects .card .e { font-size: 2.2rem; line-height: 1; }
+.projects .card p { margin: 0; color: var(--dim); font-size: .95rem; flex: 1; }
+.projects .card .role { font-size: .8rem; text-transform: uppercase; letter-spacing: .06em; color: var(--blue); font-weight: 700; }
+
+/* glossary & steps */
+details { border-top: 1px solid var(--line); padding: .7rem 0; }
+details summary { cursor: pointer; font-weight: 600; }
+details p { margin: .4rem 0 0; color: var(--dim); }
+.steps { counter-reset: s; list-style: none; padding: 0; display: grid; gap: .8rem; }
+.steps li { counter-increment: s; display: grid; grid-template-columns: 2.4rem 1fr; gap: .8rem; align-items: start; }
+.steps li::before { content: counter(s); display: grid; place-items: center; width: 2.2rem; height: 2.2rem; border-radius: 50%; background: var(--blue); color: #fff; font-weight: 700; }
+footer { border-top: 1px solid var(--line); padding: 2rem 1.2rem 3rem; text-align: center; color: var(--dim); font-size: .9rem; }
+
+@media (prefers-reduced-motion: reduce) {
+	html { scroll-behavior: auto; }
+	.node.ping circle.body, .packet.flip { animation: none; }
+}
+</style>
+</head>
+<body>
+
+<noscript><p style="padding:1rem">This page needs JavaScript for the interactive parts. · Für die interaktiven Teile braucht diese Seite JavaScript.</p></noscript>
+
+<header class="top">
+	<a class="brand" href="#">📡 MeshCore</a>
+	<nav>
+		<a href="#keys"><span lang="en">Keys</span><span lang="de">Schlüssel</span></a>
+		<a href="#paths"><span lang="en">Play</span><span lang="de">Spielen</span></a>
+		<a href="#envelope"><span lang="en">Privacy</span><span lang="de">Privatsphäre</span></a>
+		<a href="#airtime"><span lang="en">Air time</span><span lang="de">Sendezeit</span></a>
+		<a href="#special"><span lang="en">Why special?</span><span lang="de">Was ist besonders?</span></a>
+		<a href="#projects"><span lang="en">Projects</span><span lang="de">Projekte</span></a>
+		<a href="meshcore-game.html">🎮 <span lang="en">Full game</span><span lang="de">Großes Spiel</span></a>
+	</nav>
+	<div class="lang" role="group" aria-label="Language / Sprache">
+		<button type="button" data-set-lang="en" aria-pressed="false">EN</button>
+		<button type="button" data-set-lang="de" aria-pressed="false">DE</button>
+	</div>
+</header>
+
+<main>
+
+<!-- HERO -->
+<section class="hero">
+	<div>
+		<h1>
+			<span lang="en">MeshCore, explained with radios and repeaters</span>
+			<span lang="de">MeshCore, erklärt mit Funkgeräten und Repeatern</span>
+		</h1>
+		<p class="lead" lang="en">Imagine chatting with small radios, without internet, without a phone network. A few repeaters on roofs and hills pass your messages on, for many kilometres. The trick: your own radio never repeats for others, and after the first message the mesh knows <b>the way</b>. That's <b>MeshCore</b>. This page shows you how it works, and you get to press the buttons.</p>
+		<p class="lead" lang="de">Stell dir vor, du chattest mit kleinen Funkgeräten, ohne Internet, ohne Handynetz. Ein paar Repeater auf Dächern und Bergen geben deine Nachrichten weiter, viele Kilometer weit. Der Trick: Dein eigenes Funkgerät wiederholt nie für andere, und nach der ersten Nachricht kennt das Mesh <b>den Weg</b>. Das ist <b>MeshCore</b>. Diese Seite zeigt dir, wie es funktioniert, und du darfst selbst auf die Knöpfe drücken.</p>
+		<div class="chips">
+			<span class="chip">🔑 <span lang="en">Your key, one byte</span><span lang="de">Dein Schlüssel, ein Byte</span></span>
+			<span class="chip">🌊 <span lang="en">Flood once, then direct</span><span lang="de">Erst fluten, dann direkt</span></span>
+			<span class="chip">🗼 <span lang="en">Only repeaters repeat</span><span lang="de">Nur Repeater wiederholen</span></span>
+			<span class="chip">⏱️ <span lang="en">Air time is precious</span><span lang="de">Sendezeit ist kostbar</span></span>
+		</div>
+	</div>
+	<svg id="heroSvg" viewBox="0 0 300 240" aria-hidden="true">
+		<path d="M0,215 L60,140 L95,170 L150,90 L205,160 L240,120 L300,190 L300,240 L0,240 Z" fill="color-mix(in srgb, var(--teal) 16%, var(--card))"/>
+		<g stroke="var(--orange)" stroke-width="3" stroke-dasharray="2 7" stroke-linecap="round" opacity=".8">
+			<line x1="30" y1="196" x2="60" y2="126"/><line x1="60" y1="126" x2="150" y2="76"/><line x1="150" y1="76" x2="240" y2="106"/><line x1="240" y1="106" x2="275" y2="172"/>
+			<line x1="60" y1="126" x2="95" y2="156"/><line x1="95" y1="156" x2="205" y2="146"/><line x1="205" y1="146" x2="240" y2="106"/>
+		</g>
+		<g fill="var(--card)" stroke="var(--orange)" stroke-width="3">
+			<circle cx="60" cy="126" r="10"/><circle cx="150" cy="76" r="10"/><circle cx="240" cy="106" r="10"/><circle cx="95" cy="156" r="10"/><circle cx="205" cy="146" r="10"/>
+		</g>
+		<circle cx="30" cy="196" r="11" fill="var(--card)" stroke="var(--blue)" stroke-width="4"/>
+		<circle cx="275" cy="172" r="11" fill="var(--card)" stroke="var(--pink)" stroke-width="4"/>
+		<circle cx="150" cy="76" r="10" fill="none" stroke="var(--orange)" stroke-width="2"><animate attributeName="r" values="10;34" dur="2.4s" repeatCount="indefinite"/><animate attributeName="opacity" values=".8;0" dur="2.4s" repeatCount="indefinite"/></circle>
+		<circle r="5" fill="var(--blue)"><animateMotion dur="4s" repeatCount="indefinite" path="M30,196 L60,126 L150,76 L240,106 L275,172"/></circle>
+		<circle r="4" fill="var(--green)"><animateMotion dur="4s" begin="-2s" repeatCount="indefinite" path="M275,172 L240,106 L150,76 L60,126 L30,196"/></circle>
+	</svg>
+</section>
+
+<!-- 0: the idea -->
+<section>
+	<div class="card callout">
+		<p lang="en" style="margin:0"><b>The idea in one breath:</b> every device has a key pair, and its address is the public key. Your phone or laptop talks to a small LoRa radio, the <i>companion</i>. Fixed <i>repeaters</i> on roofs and hills pass packets on; companions never do. The first message to someone <b>floods</b>: every repeater repeats it once and writes its one-byte name into the packet. The answer brings that list back, and from then on the message travels <b>directly</b> along that path, while all other repeaters stay quiet.</p>
+		<p lang="de" style="margin:0"><b>Die Idee in einem Atemzug:</b> Jedes Gerät hat ein Schlüsselpaar, und seine Adresse ist der öffentliche Schlüssel. Dein Telefon oder Laptop spricht mit einem kleinen LoRa-Funkgerät, dem <i>Companion</i>. Feste <i>Repeater</i> auf Dächern und Bergen geben Pakete weiter, Companions tun das nie. Die erste Nachricht an jemanden <b>flutet</b>: Jeder Repeater wiederholt sie einmal und schreibt seinen Ein-Byte-Namen ins Paket. Die Antwort bringt diese Liste zurück, und ab dann reist die Nachricht <b>direkt</b> auf diesem Pfad, während alle anderen Repeater still bleiben.</p>
+	</div>
+</section>
+
+<!-- 1: keys -->
+<section id="keys">
+	<h2><span class="num">1</span><span lang="en">Your key, one byte of it</span><span lang="de">Dein Schlüssel, ein Byte davon</span></h2>
+	<p lang="en">When you flash MeshCore onto a radio, it rolls an <b>Ed25519 key pair</b>. The 32-byte public key is the node's identity: nobody hands it out, and only the owner of the secret half can sign as this node. To save precious bytes on air, packets mostly use just the <b>first byte</b> of it, the <i>hash</i>. Roll a radio:</p>
+	<p lang="de">Wenn du MeshCore auf ein Funkgerät spielst, würfelt es ein <b>Ed25519-Schlüsselpaar</b>. Der 32 Byte lange öffentliche Schlüssel ist die Identität des Knotens: Niemand teilt ihn zu, und nur wer die geheime Hälfte hat, kann als dieser Knoten unterschreiben. Um kostbare Bytes in der Luft zu sparen, benutzen Pakete meist nur das <b>erste Byte</b> davon, den <i>Hash</i>. Würfel dir ein Funkgerät:</p>
+	<div class="card">
+		<button type="button" class="btn primary" id="roll">🎲 <span lang="en">Roll a new radio</span><span lang="de">Neues Funkgerät würfeln</span></button>
+		<div style="font-weight:600;margin-top:.6rem"><span lang="en">Public key, 32 bytes</span><span lang="de">Öffentlicher Schlüssel, 32 Bytes</span></div>
+		<div class="keygrid" id="keygrid"></div>
+		<div class="row" role="group" aria-label="hash size" id="hashSize">
+			<span class="note"><span lang="en">Hash size in paths:</span><span lang="de">Hash-Größe im Pfad:</span></span>
+			<button type="button" class="btn small" data-hs="1" aria-pressed="true">1 <span lang="en">byte</span><span lang="de">Byte</span></button>
+			<button type="button" class="btn small" data-hs="2" aria-pressed="false">2 <span lang="en">bytes</span><span lang="de">Bytes</span></button>
+			<button type="button" class="btn small" data-hs="3" aria-pressed="false">3 <span lang="en">bytes</span><span lang="de">Bytes</span></button>
+		</div>
+		<div class="addr">
+			<div class="k"><span lang="en">This radio in a path</span><span lang="de">Dieses Gerät im Pfad</span><small lang="en">the first byte(s) of the key</small><small lang="de">das erste Byte bzw. die ersten Bytes</small></div>
+			<div><span class="bignum hex" id="nodeHash"></span> <span class="note" id="hashNote"></span></div>
+		</div>
+		<div class="addr">
+			<div class="k"><span lang="en">Its advert</span><span lang="de">Sein Advert</span><small lang="en">“here I am”, signed</small><small lang="de">„Hier bin ich“, unterschrieben</small></div>
+			<div>
+				<div class="form">
+					<label><span lang="en">Name</span><span lang="de">Name</span><input type="text" id="advName" value="Nebelfunk" spellcheck="false" aria-label="name"></label>
+					<label><span lang="en">Type</span><span lang="de">Typ</span>
+						<select id="advType" aria-label="type">
+							<option value="1">Companion</option>
+							<option value="2" selected>Repeater</option>
+							<option value="3">Room server</option>
+						</select></label>
+					<label style="flex-direction:row;align-items:center;gap:.4rem"><input type="checkbox" id="advPos" checked> <span lang="en">with position</span><span lang="de">mit Position</span></label>
+				</div>
+				<div class="bytebar" id="advBar"></div>
+				<div class="legend">
+					<span><i style="background:var(--blue)"></i><span lang="en">public key 32</span><span lang="de">öffentl. Schlüssel 32</span></span>
+					<span><i style="background:var(--teal)"></i><span lang="en">time 4</span><span lang="de">Zeit 4</span></span>
+					<span><i style="background:var(--violet)"></i><span lang="en">signature 64</span><span lang="de">Signatur 64</span></span>
+					<span><i style="background:var(--orange)"></i><span lang="en">type, position, name</span><span lang="de">Typ, Position, Name</span></span>
+				</div>
+				<p class="note" id="advNote" style="margin:.3rem 0 0"></p>
+			</div>
+		</div>
+	</div>
+
+	<h3 style="margin-top:2rem" lang="en">One byte is cheap, but there are only 256 of them</h3><h3 style="margin-top:2rem" lang="de">Ein Byte ist billig, aber es gibt nur 256 davon</h3>
+	<p lang="en">Two repeaters with the same first byte don't break anything: packets still get through. They only make it harder to tell from a path which repeater it really was. How likely is that in your area?</p>
+	<p lang="de">Zwei Repeater mit demselben ersten Byte machen nichts kaputt: Pakete kommen trotzdem an. Man kann nur am Pfad schlechter erkennen, welcher Repeater es wirklich war. Wie wahrscheinlich ist das in deiner Gegend?</p>
+	<div class="card">
+		<label class="note" for="nRep"><span lang="en">Repeaters in your area:</span><span lang="de">Repeater in deiner Gegend:</span> <b id="nRepTxt"></b></label>
+		<input type="range" id="nRep" min="2" max="150" value="20">
+		<table class="prob" id="probTable"></table>
+		<p class="note" id="probNote" style="margin:.4rem 0 0"></p>
+	</div>
+	<p class="note" lang="en">Firmware 1.14 and newer repeaters also forward packets with 2- or 3-byte hashes. The sender decides the size. Older repeaters silently drop them, so communities switch together once most repeaters are updated.</p>
+	<p class="note" lang="de">Repeater ab Firmware 1.14 leiten auch Pakete mit 2- oder 3-Byte-Hashes weiter. Die Größe bestimmt der Absender. Ältere Repeater verwerfen solche Pakete stillschweigend, deshalb stellen Gemeinschaften gemeinsam um, sobald die meisten Repeater aktualisiert sind.</p>
+</section>
+
+<!-- 2: paths -->
+<section id="paths">
+	<h2><span class="num">2</span><span lang="en">Flood once, then direct</span><span lang="de">Erst fluten, dann direkt</span></h2>
+	<p lang="en">Here is a small mesh: your radio, Mia's radio, and five repeaters. Write to Mia and count the transmissions. The first message floods, the answer brings the path back, and the second message only wakes up the repeaters on that path. Then click a repeater on the path to switch it off and write again.</p>
+	<p lang="de">Hier ist ein kleines Mesh: dein Funkgerät, Mias Funkgerät und fünf Repeater. Schreib Mia und zähl die Aussendungen. Die erste Nachricht flutet, die Antwort bringt den Pfad zurück, und die zweite weckt nur noch die Repeater auf diesem Pfad. Dann klick einen Repeater auf dem Pfad an, um ihn auszuschalten, und schreib nochmal.</p>
+
+	<div class="pg-wrap">
+		<div class="pg-left">
+			<div class="card map-card">
+				<svg id="pg" viewBox="0 0 820 360" role="group" aria-label="MeshCore playground">
+					<g id="pg-edges"></g><g id="pg-nodes"></g><g id="pg-fx"></g>
+				</svg>
+				<div class="maplegend">
+					<span><svg width="30" height="8"><line x1="2" y1="4" x2="28" y2="4" stroke="var(--orange)" stroke-width="4" stroke-dasharray="2 8" stroke-linecap="round"/></svg><span lang="en">radio range</span><span lang="de">Funkreichweite</span></span>
+					<span><svg width="18" height="18"><circle cx="9" cy="9" r="7" fill="none" stroke="var(--orange)" stroke-width="3"/></svg><span lang="en">repeater, click to switch off</span><span lang="de">Repeater, anklicken zum Ausschalten</span></span>
+					<span><b class="hex">f5</b> <span lang="en">its 1-byte hash</span><span lang="de">sein 1-Byte-Hash</span></span>
+				</div>
+			</div>
+			<div class="card">
+				<h3 lang="en">Transmissions per message</h3><h3 lang="de">Aussendungen pro Nachricht</h3>
+				<div class="tally" id="tally"></div>
+			</div>
+		</div>
+		<div class="side">
+			<div class="card controls">
+				<h3><span lang="en">1 · Write</span><span lang="de">1 · Schreiben</span></h3>
+				<div id="pgBtns"></div>
+				<h3><span lang="en">2 · Break things</span><span lang="de">2 · Kaputt machen</span></h3>
+				<p class="note" style="margin:.2rem 0" lang="en">Click a repeater on the map to switch it off or on.</p>
+				<p class="note" style="margin:.2rem 0" lang="de">Klick einen Repeater auf der Karte an, um ihn aus- oder einzuschalten.</p>
+				<button type="button" class="btn small" id="pgForget">🧽 <span lang="en">Forget paths</span><span lang="de">Pfade vergessen</span></button>
+				<button type="button" class="btn small" id="pgReset">↺ <span lang="en">Start over</span><span lang="de">Neu anfangen</span></button>
+			</div>
+			<div class="card">
+				<ul id="pgLog" aria-live="polite"></ul>
+			</div>
+		</div>
+	</div>
+
+	<p class="note" style="margin-top:.8rem">🎮 <a href="meshcore-game.html"><span lang="en">Play the full version on one screen</span><span lang="de">Die große Version auf einem Bildschirm spielen</span></a>: <span lang="en">adverts, a T-Deck that doesn't know you yet, channels, a room server as a mailbox, blocked links, and a look into every radio's head.</span><span lang="de">Adverts, ein T-Deck, das dich noch nicht kennt, Kanäle, ein Room-Server als Briefkasten, blockierte Funkstrecken und ein Blick in den Kopf jedes Funkgeräts.</span></p>
+
+	<div class="grid two" style="margin-top:1.5rem">
+		<div>
+			<h3 lang="en">Companions never repeat</h3><h3 lang="de">Companions wiederholen nie</h3>
+			<p class="dim" lang="en">Your radio only sends what you send. In Meshtastic, every node may rebroadcast; in MeshCore only repeaters do. That keeps the channel quiet, but it means a mesh needs repeaters: two phones out of range can't help each other.</p>
+			<p class="dim" lang="de">Dein Funkgerät sendet nur, was du sendest. In Meshtastic darf jeder Knoten weitersenden, in MeshCore nur Repeater. Das hält den Kanal ruhig, heißt aber: Ein Mesh braucht Repeater. Zwei Telefone außer Reichweite können einander nicht helfen.</p>
+		</div>
+		<div>
+			<h3 lang="en">The path rides in the packet</h3><h3 lang="de">Der Pfad reist im Paket mit</h3>
+			<p class="dim" lang="en">On a flood, each repeater appends its hash. On a direct packet, the path is a to-do list: only the repeater whose hash is first repeats it, and it crosses itself off. Repeaters keep no routing tables at all.</p>
+			<p class="dim" lang="de">Bei einer Flut hängt jeder Repeater seinen Hash an. Bei einem direkten Paket ist der Pfad eine Liste zum Abhaken: Nur der Repeater, dessen Hash vorne steht, wiederholt und streicht sich. Repeater führen überhaupt keine Routing-Tabellen.</p>
+		</div>
+		<div>
+			<h3 lang="en">First one wins</h3><h3 lang="de">Der Erste gewinnt</h3>
+			<p class="dim" lang="en">During a flood, copies arrive over several ways. Every radio keeps a list of packets it has seen and drops the duplicates. The copy that arrives first decides the path, not necessarily the shortest one.</p>
+			<p class="dim" lang="de">Bei einer Flut kommen Kopien über mehrere Wege an. Jedes Funkgerät merkt sich, welche Pakete es schon gesehen hat, und verwirft Doppelte. Die Kopie, die zuerst ankommt, bestimmt den Pfad, nicht unbedingt die kürzeste.</p>
+		</div>
+		<div>
+			<h3 lang="en">When a path breaks</h3><h3 lang="de">Wenn ein Pfad reißt</h3>
+			<p class="dim" lang="en">Nobody tells your radio that a repeater died. The app notices the missing ACK, tries again, and on the last try it floods to find a new path (that's the app's default). Moving around a lot means floods more often.</p>
+			<p class="dim" lang="de">Niemand sagt deinem Funkgerät, dass ein Repeater ausgefallen ist. Die App merkt das fehlende ACK, versucht es nochmal und flutet beim letzten Versuch, um einen neuen Pfad zu finden (so ist die App voreingestellt). Wer viel unterwegs ist, flutet öfter.</p>
+		</div>
+	</div>
+</section>
+
+<!-- 3: envelope -->
+<section id="envelope">
+	<h2><span class="num">3</span><span lang="en">What the repeaters get to see</span><span lang="de">Was die Repeater zu sehen bekommen</span></h2>
+	<div class="envelope">
+		<div>
+			<p lang="en">Your message to Mia passes repeaters run by people you don't know, and anyone with a radio can listen. What can they read? Pick a kind of message and switch the view:</p>
+			<p lang="de">Deine Nachricht an Mia läuft über Repeater von Leuten, die du nicht kennst, und jeder mit einem Funkgerät kann mithören. Was können sie lesen? Wähl eine Nachrichtenart und wechsle die Ansicht:</p>
+			<p lang="en">A <b>direct message</b> is encrypted with a secret only you and Mia can compute, from your secret key and her public key. A <b>channel</b> uses one shared key for everyone in it. For <b>Public</b> that key is published, and for a <b>#hashtag</b> channel the key is simply derived from its name: type one below.</p>
+			<p lang="de">Eine <b>Direktnachricht</b> ist mit einem Geheimnis verschlüsselt, das nur du und Mia ausrechnen können, aus deinem geheimen und ihrem öffentlichen Schlüssel. Ein <b>Kanal</b> benutzt einen gemeinsamen Schlüssel für alle darin. Bei <b>Public</b> ist dieser Schlüssel veröffentlicht, und bei einem <b>#Hashtag</b>-Kanal ergibt er sich einfach aus dem Namen: Tipp unten einen ein.</p>
+			<div class="card" style="padding:1rem">
+				<div class="form">
+					<label><span lang="en">Hashtag channel</span><span lang="de">Hashtag-Kanal</span><input type="text" id="tagName" value="#freiburg" spellcheck="false" aria-label="hashtag"></label>
+				</div>
+				<div class="addr"><div class="k"><span lang="en">Key</span><span lang="de">Schlüssel</span><small lang="en">SHA-256(name), 16 bytes</small><small lang="de">SHA-256(Name), 16 Bytes</small></div><code id="tagKey"></code></div>
+				<div class="addr"><div class="k"><span lang="en">Channel hash</span><span lang="de">Kanal-Hash</span><small lang="en">first byte of SHA-256(key)</small><small lang="de">erstes Byte von SHA-256(Schlüssel)</small></div><code id="tagHash"></code></div>
+				<p class="note" style="margin:.2rem 0 0" lang="en">Computed right here with real SHA-256, the same way MeshCore apps do it. Anyone who guesses the name gets the same key.</p>
+				<p class="note" style="margin:.2rem 0 0" lang="de">Hier mit echtem SHA-256 ausgerechnet, genau wie MeshCore-Apps das machen. Wer den Namen errät, bekommt denselben Schlüssel.</p>
+			</div>
+		</div>
+		<div>
+			<div class="tabs" role="tablist" id="kindTabs">
+				<button type="button" role="tab" data-kind="dm" aria-selected="true">✉️ <span lang="en">Direct</span><span lang="de">Direkt</span></button>
+				<button type="button" role="tab" data-kind="pub" aria-selected="false">📣 Public</button>
+				<button type="button" role="tab" data-kind="tag" aria-selected="false"># Hashtag</button>
+				<button type="button" role="tab" data-kind="priv" aria-selected="false">🔐 <span lang="en">Private channel</span><span lang="de">Privater Kanal</span></button>
+			</div>
+			<div class="tabs" role="tablist" id="viewTabs">
+				<button type="button" role="tab" data-view="rep" aria-selected="true">📡 <span lang="en">As a repeater</span><span lang="de">Als Repeater</span></button>
+				<button type="button" role="tab" data-view="mia" aria-selected="false">📱 <span lang="en">As Mia</span><span lang="de">Als Mia</span></button>
+			</div>
+			<div class="packet" id="packet"></div>
+		</div>
+	</div>
+</section>
+
+<!-- 4: airtime -->
+<section id="airtime">
+	<h2><span class="num">4</span><span lang="en">Air time is precious</span><span lang="de">Sendezeit ist kostbar</span></h2>
+	<p lang="en">All radios in an area share one frequency, and only one can talk at a time. LoRa is slow on purpose: the slower it speaks, the farther it reaches. In Europe the 869.4–869.65 MHz band also allows each radio to send at most <b>10 % of the time</b>. Play with the settings:</p>
+	<p lang="de">Alle Funkgeräte einer Gegend teilen sich eine Frequenz, und es kann immer nur eines sprechen. LoRa ist absichtlich langsam: Je langsamer es spricht, desto weiter reicht es. In Europa darf im Band 869,4–869,65 MHz außerdem jedes Gerät höchstens <b>10 % der Zeit</b> senden. Spiel mit den Einstellungen:</p>
+	<div class="air">
+		<div class="card">
+			<div class="row" id="presets"></div>
+			<label class="sl" for="sf"><span lang="en">Spreading factor</span><span lang="de">Spreizfaktor</span> <b id="sfTxt"></b></label>
+			<input type="range" id="sf" min="7" max="12" value="8">
+			<div class="row" style="margin-top:.4rem" id="bwBtns"></div>
+			<label class="sl" for="len"><span lang="en">Message length</span><span lang="de">Nachrichtenlänge</span> <b id="lenTxt"></b></label>
+			<input type="range" id="len" min="1" max="140" value="40">
+			<label class="sl" for="reps"><span lang="en">Repeaters a flood reaches</span><span lang="de">Repeater, die eine Flut erreicht</span> <b id="repsTxt"></b></label>
+			<input type="range" id="reps" min="2" max="80" value="25">
+			<label class="sl" for="hops"><span lang="en">Hops on the direct path</span><span lang="de">Hops auf dem direkten Pfad</span> <b id="hopsTxt"></b></label>
+			<input type="range" id="hops" min="1" max="8" value="3">
+		</div>
+		<div class="card">
+			<div class="note"><span lang="en">One packet in the air</span><span lang="de">Ein Paket in der Luft</span></div>
+			<div class="big" id="toaBig"></div>
+			<div class="note" id="toaNote"></div>
+			<div class="bars" id="airBars"></div>
+			<p class="note" id="dutyNote" style="margin-bottom:0"></p>
+		</div>
+	</div>
+	<p class="note" lang="en">Estimated with Semtech's LoRa time-on-air formula, with the preamble MeshCore uses (32 symbols up to SF8, 16 above) and coding rate 4/5. Since 2025 many regions moved to narrow 62.5 kHz presets with lower spreading factors, for example 869.618 MHz in the EU and UK: faster packets, less noise.</p>
+	<p class="note" lang="de">Geschätzt mit Semtechs Formel für die LoRa-Sendezeit, mit der Präambel, die MeshCore benutzt (32 Symbole bis SF8, darüber 16), und Coderate 4/5. Seit 2025 sind viele Regionen auf schmale 62,5-kHz-Presets mit kleinerem Spreizfaktor umgestiegen, etwa 869,618 MHz in der EU und Großbritannien: schnellere Pakete, weniger Rauschen.</p>
+</section>
+
+<!-- 5: special -->
+<section id="special" class="special">
+	<h2><span class="num">5</span><span lang="en">So what's special about it?</span><span lang="de">Und was ist daran besonders?</span></h2>
+	<div class="grid">
+		<div class="card"><h3><span class="e">🗼</span><span lang="en">Only repeaters repeat</span><span lang="de">Nur Repeater wiederholen</span></h3>
+			<p lang="en">Phones and handhelds stay quiet. Fixed repeaters do the work, so busy meshes don't drown in rebroadcasts.</p>
+			<p lang="de">Telefone und Handgeräte bleiben still. Feste Repeater machen die Arbeit, damit volle Meshes nicht in Wiederholungen ertrinken.</p></div>
+		<div class="card"><h3><span class="e">🧭</span><span lang="en">Learns the way</span><span lang="de">Lernt den Weg</span></h3>
+			<p lang="en">One flood to find someone, then direct along the path. Repeaters need no tables, the path rides in the packet.</p>
+			<p lang="de">Eine Flut, um jemanden zu finden, dann direkt über den Pfad. Repeater brauchen keine Tabellen, der Pfad reist im Paket.</p></div>
+		<div class="card"><h3><span class="e">🔑</span><span lang="en">Address = key</span><span lang="de">Adresse = Schlüssel</span></h3>
+			<p lang="en">Ed25519 keys made on the device. Adverts are signed, so a name can't simply be hijacked.</p>
+			<p lang="de">Ed25519-Schlüssel, auf dem Gerät erzeugt. Adverts sind unterschrieben, also lässt sich ein Knoten nicht einfach kapern.</p></div>
+		<div class="card"><h3><span class="e">🗂️</span><span lang="en">Room servers</span><span lang="de">Room-Server</span></h3>
+			<p lang="en">Small notice boards in the mesh. Log in later and get the posts you missed (up to the last 32 unseen).</p>
+			<p lang="de">Kleine schwarze Bretter im Mesh. Später anmelden und verpasste Beiträge bekommen (bis zu den letzten 32 ungesehenen).</p></div>
+		<div class="card"><h3><span class="e">📟</span><span lang="en">Cheap hardware</span><span lang="de">Günstige Hardware</span></h3>
+			<p lang="en">Heltec, RAK, Seeed, LilyGo and more. Flash from the browser; a T-Deck even works without a phone.</p>
+			<p lang="de">Heltec, RAK, Seeed, LilyGo und mehr. Flashen im Browser; ein T-Deck funktioniert sogar ganz ohne Telefon.</p></div>
+		<div class="card"><h3><span class="e">🧰</span><span lang="en">Open firmware</span><span lang="de">Offene Firmware</span></h3>
+			<p lang="en">Firmware and protocol are MIT-licensed and documented. Open clients exist for Linux, phones and the terminal.</p>
+			<p lang="de">Firmware und Protokoll stehen unter MIT-Lizenz und sind dokumentiert. Offene Clients gibt es für Linux, Telefone und das Terminal.</p></div>
+		<div class="card"><h3><span class="e">🌍</span><span lang="en">Regions</span><span lang="de">Regionen</span></h3>
+			<p lang="en">Floods can be scoped to a region. Repeater owners decide which regions their repeater floods.</p>
+			<p lang="de">Fluten lassen sich auf eine Region begrenzen. Wer einen Repeater betreibt, entscheidet, welche Regionen er flutet.</p></div>
+		<div class="card"><h3><span class="e">🏔️</span><span lang="en">No internet needed</span><span lang="de">Kein Internet nötig</span></h3>
+			<p lang="en">Everything happens over the air. When the power or the phone network is gone, the mesh still works on batteries and solar.</p>
+			<p lang="de">Alles passiert über Funk. Wenn Strom oder Handynetz weg sind, läuft das Mesh mit Akku und Solar weiter.</p></div>
+	</div>
+	<div class="card callout warn tradeoffs" style="margin-top:1.2rem">
+		<b lang="en">And the honest part:</b><b lang="de">Und der ehrliche Teil:</b>
+		<ul lang="en">
+			<li>In channels the sender's name is just text inside the message. Anyone with the key can write as anyone.</li>
+			<li>The Public key is published, and a #hashtag key follows from its name: treat both as public.</li>
+			<li>Listeners see the type of a packet, the path, and the 1-byte hashes of sender and recipient.</li>
+			<li>Encryption is kept tiny: AES-128 in its simplest mode with a 2-byte check. A version 2 protocol with longer hashes and new encryption is on the roadmap.</li>
+			<li>No mailbox for direct messages: if Mia's radio is off, the message fails. Only room servers keep things.</li>
+			<li>The popular official phone app is free to use, with an optional paid unlock, but not open source. Firmware, protocol and several other clients are.</li>
+		</ul>
+		<ul lang="de">
+			<li>In Kanälen ist der Name des Absenders nur Text in der Nachricht. Wer den Schlüssel hat, kann als jeder schreiben.</li>
+			<li>Der Public-Schlüssel ist veröffentlicht, und ein #Hashtag-Schlüssel ergibt sich aus dem Namen: Beide sind als öffentlich zu betrachten.</li>
+			<li>Wer mithört, sieht die Art des Pakets, den Pfad und die 1-Byte-Hashes von Absender und Empfänger.</li>
+			<li>Die Verschlüsselung ist winzig gehalten: AES-128 in der einfachsten Betriebsart mit 2 Byte Prüfsumme. Ein Protokoll Version 2 mit längeren Hashes und neuer Verschlüsselung steht auf der Roadmap.</li>
+			<li>Kein Briefkasten für Direktnachrichten: Ist Mias Funkgerät aus, scheitert die Nachricht. Nur Room-Server heben etwas auf.</li>
+			<li>Die verbreitete offizielle Telefon-App ist kostenlos nutzbar, mit optionaler Bezahl-Freischaltung, aber nicht quelloffen. Firmware, Protokoll und mehrere andere Clients schon.</li>
+		</ul>
+	</div>
+</section>
+
+<!-- 6: projects -->
+<section id="projects" class="projects">
+	<h2><span class="num">6</span><span lang="en">MeshCore, Reticulum, Matrix and my projects</span><span lang="de">MeshCore, Reticulum, Matrix und meine Projekte</span></h2>
+	<p lang="en">MeshCore is a layer cake, too, but a flat one: radio at the bottom, routing in the middle, and your app talks to the radio over Bluetooth, USB or Wi-Fi.</p>
+	<p lang="de">Auch MeshCore ist eine Schichttorte, nur eine flache: unten Funk, in der Mitte das Routing, und deine App spricht per Bluetooth, USB oder WLAN mit dem Funkgerät.</p>
+	<div class="cake">
+		<div class="l1">Meshy · MeshCore Open · meshcore-tui · meshcore-cli · <span lang="en">official app</span><span lang="de">offizielle App</span><small lang="en">apps</small><small lang="de">Apps</small></div>
+		<div class="l2"><span lang="en">Companion protocol</span><span lang="de">Companion-Protokoll</span><small lang="en">Bluetooth, USB serial or Wi-Fi to your radio</small><small lang="de">Bluetooth, USB-seriell oder WLAN zum Funkgerät</small></div>
+		<div class="l3"><span lang="en">MeshCore firmware</span><span lang="de">MeshCore-Firmware</span><small lang="en">keys, adverts, flood and direct routing, channels, room servers</small><small lang="de">Schlüssel, Adverts, Flut- und Direkt-Routing, Kanäle, Room-Server</small></div>
+		<div class="l4">LoRa · 433 / 868 / 915 MHz<small lang="en">one radio channel shared by everyone around</small><small lang="de">ein Funkkanal für alle in der Gegend</small></div>
+	</div>
+
+	<div class="card tablewrap" style="margin:1.5rem 0">
+		<table class="cmp">
+			<thead><tr><th></th><th>Reticulum</th><th>MeshCore</th><th>Matrix</th></tr></thead>
+			<tbody>
+				<tr><td><span lang="en">Your address</span><span lang="de">Deine Adresse</span></td>
+					<td><span lang="en">a hash of your key</span><span lang="de">ein Hash deines Schlüssels</span></td>
+					<td><span lang="en">your public key; in paths only its first byte</span><span lang="de">dein öffentlicher Schlüssel; im Pfad nur sein erstes Byte</span></td>
+					<td><code>@name:server</code></td></tr>
+				<tr><td><span lang="en">Who passes it on</span><span lang="de">Wer gibt weiter</span></td>
+					<td><span lang="en">any transport node</span><span lang="de">jeder Transport-Knoten</span></td>
+					<td><span lang="en">only repeaters, never companions</span><span lang="de">nur Repeater, nie Companions</span></td>
+					<td><span lang="en">homeservers, directly to each other</span><span lang="de">Homeserver, direkt untereinander</span></td></tr>
+				<tr><td><span lang="en">Finding the way</span><span lang="de">Den Weg finden</span></td>
+					<td><span lang="en">announces and next-hop tables</span><span lang="de">Announces und Nächster-Schritt-Tabellen</span></td>
+					<td><span lang="en">flood once, then the path rides in every packet</span><span lang="de">einmal fluten, dann reist der Pfad in jedem Paket mit</span></td>
+					<td><span lang="en">DNS, then straight over the internet</span><span lang="de">DNS, dann direkt übers Internet</span></td></tr>
+				<tr><td><span lang="en">Group chat</span><span lang="de">Gruppenchat</span></td>
+					<td><span lang="en">group services on top</span><span lang="de">Gruppendienste obendrauf</span></td>
+					<td><span lang="en">channels with a shared key, always flooded</span><span lang="de">Kanäle mit gemeinsamem Schlüssel, immer geflutet</span></td>
+					<td><span lang="en">a room copied on every server</span><span lang="de">ein Raum, kopiert auf jedem Server</span></td></tr>
+				<tr><td><span lang="en">Offline friends</span><span lang="de">Offline-Freunde</span></td>
+					<td><span lang="en">propagation nodes as mailboxes</span><span lang="de">Propagation-Knoten als Briefkästen</span></td>
+					<td><span lang="en">room servers; direct messages simply fail</span><span lang="de">Room-Server; Direktnachrichten scheitern einfach</span></td>
+					<td><span lang="en">the homeserver keeps everything</span><span lang="de">der Homeserver behält alles</span></td></tr>
+				<tr><td><span lang="en">Runs over</span><span lang="de">Läuft über</span></td>
+					<td><span lang="en">LoRa, Wi-Fi, TCP, serial, I2P …</span><span lang="de">LoRa, WLAN, TCP, seriell, I2P …</span></td>
+					<td>LoRa</td>
+					<td><span lang="en">the internet</span><span lang="de">das Internet</span></td></tr>
+			</tbody>
+		</table>
+	</div>
+
+	<div class="grid two">
+		<div class="card">
+			<div class="e">🖥️</div>
+			<span class="role" lang="en">Linux desktop &amp; phone</span><span class="role" lang="de">Linux-Desktop &amp; Telefon</span>
+			<h3>Meshy</h3>
+			<p lang="en">A GTK4/libadwaita client for MeshCore by Jiří Eischmann, aiming for the best Linux experience: contacts, channels, regions, maps. On Flathub. I helped with two small fixes.</p>
+			<p lang="de">Ein GTK4/libadwaita-Client für MeshCore von Jiří Eischmann, mit dem Ziel, das beste Linux-Erlebnis zu bieten: Kontakte, Kanäle, Regionen, Karten. Auf Flathub. Ich habe mit zwei kleinen Korrekturen geholfen.</p>
+			<a href="https://codeberg.org/sesivany/meshy">codeberg.org/sesivany/meshy</a>
+		</div>
+		<div class="card">
+			<div class="e">📱</div>
+			<span class="role" lang="en">Android, iOS, desktop, web</span><span class="role" lang="de">Android, iOS, Desktop, Web</span>
+			<h3>MeshCore Open</h3>
+			<p lang="en">An open-source Flutter client: direct messages with automatic route choice, public, hashtag and community channels, regions, path view, even small images over the mesh.</p>
+			<p lang="de">Ein quelloffener Flutter-Client: Direktnachrichten mit automatischer Routenwahl, Public-, Hashtag- und Community-Kanäle, Regionen, Pfadansicht, sogar kleine Bilder übers Mesh.</p>
+			<a href="https://github.com/zjs81/meshcore-open">github.com/zjs81/meshcore-open</a>
+		</div>
+		<div class="card">
+			<div class="e">⌨️</div>
+			<span class="role" lang="en">Terminal</span><span class="role" lang="de">Terminal</span>
+			<h3>meshcore-tui &amp; meshcore-cli</h3>
+			<p lang="en">Chat with channels and contacts in a terminal UI, or script your radio from the command line with <code>meshcli</code>: log in to a repeater, ask for telemetry, send messages from cron.</p>
+			<p lang="de">Mit Kanälen und Kontakten in einer Terminal-Oberfläche chatten, oder das Funkgerät mit <code>meshcli</code> von der Kommandozeile steuern: bei einem Repeater anmelden, Telemetrie abfragen, Nachrichten aus cron schicken.</p>
+			<a href="https://github.com/rgregg/meshcore-tui">github.com/rgregg/meshcore-tui</a>
+			<a href="https://github.com/meshcore-dev/meshcore-cli">github.com/meshcore-dev/meshcore-cli</a>
+		</div>
+		<div class="card">
+			<div class="e">🌫️</div>
+			<span class="role" lang="en">My repeater</span><span class="role" lang="de">Mein Repeater</span>
+			<h3>Nebelfunk</h3>
+			<p lang="en">A MeshCore repeater that also reports its temperature. A small script logs in through a companion radio with <code>meshcli</code> and reads the telemetry, so the mesh doubles as a tiny weather station.</p>
+			<p lang="de">Ein MeshCore-Repeater, der auch seine Temperatur meldet. Ein kleines Skript meldet sich mit <code>meshcli</code> über ein Companion-Funkgerät an und liest die Telemetrie: So wird das Mesh nebenbei zur kleinen Wetterstation.</p>
+		</div>
+		<div class="card">
+			<div class="e">🌉</div>
+			<span class="role" lang="en">Bridges</span><span class="role" lang="de">Brücken</span>
+			<h3>meshtrix &amp; rettrix</h3>
+			<p lang="en">meshtrix connects MeshCore channels with Matrix rooms on my server. Together with rettrix, a Matrix room becomes the meeting point of three worlds: MeshCore ↔ Matrix ↔ Reticulum.</p>
+			<p lang="de">meshtrix verbindet MeshCore-Kanäle mit Matrix-Räumen auf meinem Server. Zusammen mit rettrix wird ein Matrix-Raum zum Treffpunkt dreier Welten: MeshCore ↔ Matrix ↔ Reticulum.</p>
+			<a href="https://github.com/nebocamin/rettrix">github.com/nebocamin/rettrix</a>
+		</div>
+		<div class="card">
+			<div class="e">🕸️</div>
+			<span class="role" lang="en">Sister pages</span><span class="role" lang="de">Schwesterseiten</span>
+			<h3><span lang="en">Reticulum and Matrix, explained</span><span lang="de">Reticulum und Matrix, erklärt</span></h3>
+			<p lang="en">The same kind of page for a mesh where any device can route, and for group chats copied across servers.</p>
+			<p lang="de">Dieselbe Art Seite für ein Mesh, in dem jedes Gerät routen kann, und für Gruppenchats, die über Server kopiert werden.</p>
+			<a href="../reticulum-explained/index.html"><span lang="en">Reticulum, explained with dots and lines</span><span lang="de">Reticulum, erklärt mit Punkten und Strichen</span></a>
+			<a href="../matrix-explained/index.html"><span lang="en">Matrix, explained with rooms and copies</span><span lang="de">Matrix, erklärt mit Räumen und Kopien</span></a>
+		</div>
+	</div>
+
+	<div class="card" style="margin-top:1.5rem">
+		<h3 lang="en">Your first message in three steps</h3><h3 lang="de">Deine erste Nachricht in drei Schritten</h3>
+		<ol class="steps">
+			<li><span lang="en">Flash a supported board (for example a Heltec V3, a RAK4631 or a T1000-E) with the <b>companion</b> firmware at <a href="https://flasher.meshcore.io">flasher.meshcore.io</a>.</span><span lang="de">Spiel auf ein unterstütztes Board (zum Beispiel Heltec V3, RAK4631 oder T1000-E) die <b>Companion</b>-Firmware über <a href="https://flasher.meshcore.io">flasher.meshcore.io</a>.</span></li>
+			<li><span lang="en">Connect an app, pick your region's preset (in the EU and UK: 869.618 MHz, 62.5 kHz) and give yourself a name.</span><span lang="de">Verbinde eine App, wähl das Preset deiner Region (in der EU und Großbritannien: 869,618 MHz, 62,5 kHz) und gib dir einen Namen.</span></li>
+			<li><span lang="en">Send an advert, say hello on Public or a #hashtag channel, and look at the <a href="https://map.meshcore.io">map</a> for repeaters nearby. Nobody answers? Put a repeater on a roof.</span><span lang="de">Schick ein Advert, sag Hallo in Public oder einem #Hashtag-Kanal und schau auf der <a href="https://map.meshcore.io">Karte</a> nach Repeatern in der Nähe. Keiner antwortet? Stell einen Repeater aufs Dach.</span></li>
+		</ol>
+	</div>
+</section>
+
+<!-- glossary -->
+<section id="glossary">
+	<h2 lang="en">Little glossary</h2><h2 lang="de">Kleines Glossar</h2>
+	<div class="card">
+		<details><summary>Companion</summary>
+			<p lang="en">A radio paired with your phone or computer (Bluetooth, USB or Wi-Fi). It sends and receives for you, but never repeats for others.</p>
+			<p lang="de">Ein Funkgerät, gekoppelt mit Telefon oder Computer (Bluetooth, USB oder WLAN). Es sendet und empfängt für dich, wiederholt aber nie für andere.</p></details>
+		<details><summary>Repeater</summary>
+			<p lang="en">A radio that passes packets on: every flood once, and direct packets whose path names it next. Ideally high up, on solar.</p>
+			<p lang="de">Ein Funkgerät, das Pakete weitergibt: jede Flut einmal und direkte Pakete, deren Pfad es als Nächstes nennt. Am besten hoch oben, mit Solar.</p></details>
+		<details><summary>Room server</summary>
+			<p lang="en">A notice board in the mesh. Members log in with a password and receive the posts they haven't seen yet.</p>
+			<p lang="de">Ein schwarzes Brett im Mesh. Mitglieder melden sich mit Passwort an und bekommen die Beiträge, die sie noch nicht gesehen haben.</p></details>
+		<details><summary>Advert</summary>
+			<p lang="en">A signed “here I am” with public key, name, type and optional position. <i>Zero-hop</i> reaches only direct neighbours, <i>flood</i> is repeated across the mesh. Repeaters send a flood advert every 12 hours by default.</p>
+			<p lang="de">Ein unterschriebenes „Hier bin ich“ mit öffentlichem Schlüssel, Name, Typ und optional Position. <i>Zero-Hop</i> erreicht nur direkte Nachbarn, <i>Flut</i> wird übers Mesh wiederholt. Repeater schicken standardmäßig alle 12 Stunden ein Flut-Advert.</p></details>
+		<details><summary><span lang="en">Flood &amp; direct</span><span lang="de">Flut &amp; direkt</span></summary>
+			<p lang="en">Two ways a packet travels. A flood is repeated by every repeater once; a direct packet carries a path and is repeated only by the repeaters on it.</p>
+			<p lang="de">Zwei Arten, wie ein Paket reist. Eine Flut wiederholt jeder Repeater einmal; ein direktes Paket trägt einen Pfad und wird nur von den Repeatern darauf wiederholt.</p></details>
+		<details><summary><span lang="en">Path &amp; hash</span><span lang="de">Pfad &amp; Hash</span></summary>
+			<p lang="en">A list of repeater hashes, the first 1, 2 or 3 bytes of their public keys. Up to 64 bytes fit, so 63, 32 or 21 hops.</p>
+			<p lang="de">Eine Liste von Repeater-Hashes, den ersten 1, 2 oder 3 Bytes ihrer öffentlichen Schlüssel. Bis zu 64 Bytes passen hinein, also 63, 32 oder 21 Hops.</p></details>
+		<details><summary>ACK</summary>
+			<p lang="en">The receipt for a direct message. After a flood it travels back together with the path. Channels have no ACK.</p>
+			<p lang="de">Die Empfangsbestätigung für eine Direktnachricht. Nach einer Flut reist sie zusammen mit dem Pfad zurück. Kanäle haben kein ACK.</p></details>
+		<details><summary><span lang="en">Channel</span><span lang="de">Kanal</span></summary>
+			<p lang="en">A group chat with a shared 16-byte key: Public (a published key), #hashtag (key derived from the name), private (random key, shared by QR code) or community channels.</p>
+			<p lang="de">Ein Gruppenchat mit gemeinsamem 16-Byte-Schlüssel: Public (veröffentlichter Schlüssel), #Hashtag (Schlüssel aus dem Namen), privat (Zufallsschlüssel, per QR-Code geteilt) oder Community-Kanäle.</p></details>
+		<details><summary><span lang="en">Region</span><span lang="de">Region</span></summary>
+			<p lang="en">A scope for floods. The packet carries a short code derived from the region name; repeaters decide which regions they flood.</p>
+			<p lang="de">Ein Geltungsbereich für Fluten. Das Paket trägt einen kurzen Code, abgeleitet vom Regionsnamen; Repeater entscheiden, welche Regionen sie fluten.</p></details>
+		<details><summary>SF, BW, CR</summary>
+			<p lang="en">LoRa settings: spreading factor (slower and farther), bandwidth (narrower, less noise) and coding rate (extra error correction). Everyone in a mesh must use the same ones.</p>
+			<p lang="de">LoRa-Einstellungen: Spreizfaktor (langsamer und weiter), Bandbreite (schmaler, weniger Rauschen) und Coderate (zusätzliche Fehlerkorrektur). Alle in einem Mesh müssen dieselben benutzen.</p></details>
+	</div>
+</section>
+
+</main>
+
+<footer>
+	<p lang="en">MeshCore is created by Scott at Ripple Radios and a growing community. Learn more at <a href="https://meshcore.io/">meshcore.io</a>, in the <a href="https://github.com/meshcore-dev/MeshCore">firmware repository</a> and its <a href="https://github.com/meshcore-dev/MeshCore/blob/main/docs/faq.md">FAQ</a>.</p>
+	<p lang="de">MeshCore stammt von Scott von Ripple Radios und einer wachsenden Gemeinschaft. Mehr dazu auf <a href="https://meshcore.io/">meshcore.io</a>, im <a href="https://github.com/meshcore-dev/MeshCore">Firmware-Repository</a> und seiner <a href="https://github.com/meshcore-dev/MeshCore/blob/main/docs/faq.md">FAQ</a>.</p>
+	<p lang="en">This page by <a href="https://github.com/nebocamin">nebocamin</a>. A single HTML file, no tracking, works offline.</p>
+	<p lang="de">Diese Seite von <a href="https://github.com/nebocamin">nebocamin</a>. Eine einzelne HTML-Datei, kein Tracking, funktioniert offline.</p>
+</footer>
+
+<script>
+'use strict';
+
+/* ---------- language ---------- */
+let lang = 'en';
+const langListeners = [];
+function setLang(l) {
+	lang = l === 'de' ? 'de' : 'en';
+	document.documentElement.lang = lang;
+	document.documentElement.classList.remove('de', 'en');
+	document.documentElement.classList.add(lang);
+	document.title = lang === 'de' ? 'MeshCore, erklärt mit Funkgeräten und Repeatern' : 'MeshCore, explained with radios and repeaters';
+	document.getElementById('pg').setAttribute('aria-label', lang === 'de' ? 'MeshCore zum Ausprobieren' : 'MeshCore playground');
+	for (const b of document.querySelectorAll('[data-set-lang]')) b.setAttribute('aria-pressed', String(b.dataset.setLang === lang));
+	try { localStorage.setItem('lang', lang); } catch (e) {}
+	for (const fn of langListeners) fn();
+}
+const T = (en, de) => ({ en, de });
+const tr = (o) => (typeof o === 'string' ? o : o[lang]);
+const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const fmt = (n, d = 0) => n.toLocaleString(lang === 'de' ? 'de-DE' : 'en-GB', { maximumFractionDigits: d, minimumFractionDigits: d });
+for (const b of document.querySelectorAll('[data-set-lang]')) b.addEventListener('click', () => setLang(b.dataset.setLang));
+const reducedMotion = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+if (reducedMotion) { const h = document.getElementById('heroSvg'); if (h.pauseAnimations) h.pauseAnimations(); }
+
+/* ---------- tiny SHA-256 ---------- */
+const sha256 = (() => {
+	const K = new Uint32Array(64), H0 = new Uint32Array(8);
+	const primes = [];
+	for (let n = 2; primes.length < 64; n++) if (primes.every((p) => n % p)) primes.push(n);
+	const frac = (x) => ((x - Math.floor(x)) * 4294967296) >>> 0;
+	primes.forEach((p, i) => { K[i] = frac(Math.cbrt(p)); if (i < 8) H0[i] = frac(Math.sqrt(p)); });
+	const ror = (x, n) => (x >>> n) | (x << (32 - n));
+	return (bytes) => {
+		const len = bytes.length, total = ((len + 9 + 63) >> 6) << 6;
+		const m = new Uint8Array(total); m.set(bytes); m[len] = 0x80;
+		const dv = new DataView(m.buffer);
+		dv.setUint32(total - 4, (len * 8) >>> 0); dv.setUint32(total - 8, Math.floor(len / 536870912));
+		const H = H0.slice(), W = new Uint32Array(64);
+		for (let o = 0; o < total; o += 64) {
+			for (let i = 0; i < 16; i++) W[i] = dv.getUint32(o + i * 4);
+			for (let i = 16; i < 64; i++) {
+				const a = W[i - 15], b = W[i - 2];
+				W[i] = W[i - 16] + (ror(a, 7) ^ ror(a, 18) ^ (a >>> 3)) + W[i - 7] + (ror(b, 17) ^ ror(b, 19) ^ (b >>> 10));
+			}
+			let [a, b, c, d, e, f, g, h] = H;
+			for (let i = 0; i < 64; i++) {
+				const t1 = (h + (ror(e, 6) ^ ror(e, 11) ^ ror(e, 25)) + ((e & f) ^ (~e & g)) + K[i] + W[i]) | 0;
+				const t2 = ((ror(a, 2) ^ ror(a, 13) ^ ror(a, 22)) + ((a & b) ^ (a & c) ^ (b & c))) | 0;
+				h = g; g = f; f = e; e = (d + t1) | 0; d = c; c = b; b = a; a = (t1 + t2) | 0;
+			}
+			H[0] += a; H[1] += b; H[2] += c; H[3] += d; H[4] += e; H[5] += f; H[6] += g; H[7] += h;
+		}
+		const out = new Uint8Array(32), odv = new DataView(out.buffer);
+		H.forEach((v, i) => odv.setUint32(i * 4, v));
+		return out;
+	};
+})();
+const hex = (b) => Array.from(b, (x) => x.toString(16).padStart(2, '0')).join('');
+const fromHex = (h) => new Uint8Array(h.match(/../g).map((x) => parseInt(x, 16)));
+const utf8 = (s) => new TextEncoder().encode(s);
+const randBytes = (n) => crypto.getRandomValues(new Uint8Array(n));
+
+/* ---------- 1: keys ---------- */
+const idState = { pub: randBytes(32), hs: 1 };
+function renderKeys() {
+	const de = lang === 'de';
+	document.getElementById('keygrid').innerHTML = Array.from(idState.pub, (b, i) => `<span class="${i < idState.hs ? 'h' : ''}">${b.toString(16).padStart(2, '0')}</span>`).join('');
+	for (const b of document.querySelectorAll('#hashSize [data-hs]')) b.setAttribute('aria-pressed', String(+b.dataset.hs === idState.hs));
+	const ids = { 1: 256, 2: 65536, 3: 16777216 }[idState.hs];
+	const hops = { 1: 63, 2: 32, 3: 21 }[idState.hs];
+	document.getElementById('nodeHash').textContent = hex(idState.pub.slice(0, idState.hs));
+	document.getElementById('hashNote').textContent = de
+		? `${fmt(ids)} mögliche Werte · bis zu ${hops} Hops passen in die 64 Pfad-Bytes`
+		: `${fmt(ids)} possible values · up to ${hops} hops fit into the 64 path bytes`;
+	const name = document.getElementById('advName').value;
+	const nameLen = utf8(name).length;
+	const pos = document.getElementById('advPos').checked;
+	const app = 1 + (pos ? 8 : 0) + nameLen;
+	const total = 32 + 4 + 64 + app;
+	const parts = [[32, 'var(--blue)', '32'], [4, 'var(--teal)', '4'], [64, 'var(--violet)', '64'], [app, 'var(--orange)', String(app)]];
+	document.getElementById('advBar').innerHTML = parts.map(([n, c, t]) => `<div style="flex:${n};background:${c}">${t}</div>`).join('');
+	const type = { 1: 'Companion', 2: 'Repeater', 3: 'Room server' }[document.getElementById('advType').value];
+	document.getElementById('advNote').textContent = de
+		? `${total} Bytes Nutzlast für „${name || '…'}“ (${type}). Die Signatur über Schlüssel, Zeit und Daten beweist: Das hat wirklich der Besitzer von ${hex(idState.pub.slice(0, 1))}… geschickt. Ein Advert ist das größte alltägliche Paket.`
+		: `${total} payload bytes for “${name || '…'}” (${type}). The signature over key, time and data proves that the owner of ${hex(idState.pub.slice(0, 1))}… really sent it. An advert is the biggest everyday packet.`;
+	renderProb();
+}
+function collision(n, space) {
+	let p = 1;
+	for (let i = 0; i < n; i++) p *= 1 - i / space;
+	return 1 - p;
+}
+function renderProb() {
+	const de = lang === 'de';
+	const n = +document.getElementById('nRep').value;
+	document.getElementById('nRepTxt').textContent = n;
+	const rows = [[1, 254, de ? '1 Byte (254 nutzbare Werte)' : '1 byte (254 usable values)'], [2, 65536, '2 bytes'], [3, 16777216, '3 bytes']];
+	document.getElementById('probTable').innerHTML = rows.map(([s, space, label]) => {
+		const p = collision(n, space) * 100;
+		return `<tr><td>${esc(de ? label.replace('bytes', 'Bytes') : label)}</td><td><div class="meter"><div style="width:${Math.min(100, p)}%"></div></div></td><td>${p < 0.01 ? '< 0,01 %'.replace(',', de ? ',' : '.') : fmt(p, p < 1 ? 2 : 0) + ' %'}</td></tr>`;
+	}).join('');
+	document.getElementById('probNote').textContent = de
+		? 'Wahrscheinlichkeit, dass mindestens zwei Repeater denselben Hash haben (Geburtstagsproblem).'
+		: 'Chance that at least two repeaters share a hash (the birthday problem).';
+}
+document.getElementById('roll').addEventListener('click', () => { idState.pub = randBytes(32); renderKeys(); });
+for (const b of document.querySelectorAll('#hashSize [data-hs]')) b.addEventListener('click', () => { idState.hs = +b.dataset.hs; renderKeys(); });
+for (const id of ['advName', 'advType', 'advPos', 'nRep']) document.getElementById(id).addEventListener('input', renderKeys);
+langListeners.push(renderKeys);
+
+/* ---------- 2: playground ---------- */
+const NS = 'http://www.w3.org/2000/svg';
+const svgEl = (tag, attrs = {}, parent) => {
+	const el = document.createElementNS(NS, tag);
+	for (const k in attrs) el.setAttribute(k, attrs[k]);
+	if (parent) parent.append(el);
+	return el;
+};
+const NODES = {
+	you: { x: 70, y: 245, kind: 'comp', icon: '💻', hash: 'b4', color: '#3d6fd8', name: T('You', 'Du') },
+	mia: { x: 750, y: 175, kind: 'comp', icon: '📱', hash: '2d', color: '#e05f86', name: T('Mia', 'Mia') },
+	N: { x: 200, y: 175, kind: 'rep', icon: '📡', hash: 'f5', name: T('Nebelfunk', 'Nebelfunk') },
+	S: { x: 360, y: 90, kind: 'rep', icon: '📡', hash: '3a', name: T('Schlossberg', 'Schlossberg') },
+	U: { x: 380, y: 270, kind: 'rep', icon: '📡', hash: 'c2', name: T('Uni roof', 'Uni-Dach') },
+	R: { x: 580, y: 90, kind: 'rep', icon: '📡', hash: '7e', name: T('Rosskopf', 'Roßkopf') },
+	K: { x: 590, y: 270, kind: 'rep', icon: '📡', hash: '91', name: T('Schauinsland', 'Schauinsland') },
+};
+const LINKS = [['you', 'N'], ['N', 'S'], ['N', 'U'], ['S', 'U'], ['S', 'R'], ['U', 'K'], ['R', 'K'], ['R', 'mia'], ['K', 'mia']].map(([a, b]) => ({ a, b }));
+const KIND = {
+	txt: { label: '✉️', color: 'var(--blue)' }, path: { label: '🧭', color: 'var(--violet)' }, path2: { label: '🧭', color: 'var(--violet)' },
+	ack: { label: '✓', color: 'var(--green)' }, grp: { label: '📣', color: 'var(--orange)' },
+};
+const SAY = {
+	'you>mia': [T('Pizza tonight? 🍕', 'Pizza heute Abend? 🍕'), T('Meet at the tower?', 'Treffen am Turm?'), T('On my way 🚲', 'Bin unterwegs 🚲')],
+	'mia>you': [T('Yes! 8 pm?', 'Ja! Um 20 Uhr?'), T('Great signal up here 📶', 'Super Empfang hier oben 📶')],
+	'you>pub': [T('Hello mesh! 👋', 'Hallo Mesh! 👋')],
+};
+const AIR = 620, DIRECT_DELAY = 90, SLOT = 170, TIMEOUT = 15000, MAX_TRIES = 3;
+const nm = (id) => tr(NODES[id].name);
+const H = (id) => NODES[id].hash;
+const isRep = (id) => NODES[id].kind === 'rep';
+const nbrs = (id) => LINKS.filter((l) => l.a === id || l.b === id).map((l) => (l.a === id ? l.b : l.a));
+const pathTxt = (p) => (p.length ? p.map(H).join(' › ') : (lang === 'de' ? 'ohne Zwischenstation' : 'no hops'));
+const hopsTxt = (n) => (lang === 'de' ? `${n} Hop${n === 1 ? '' : 's'}` : `${n} hop${n === 1 ? '' : 's'}`);
+const txTxt = (n, de) => (de ? `${n} Aussendung${n === 1 ? '' : 'en'}` : `${n} transmission${n === 1 ? '' : 's'}`);
+let P, pgGen = 0, pgWasBusy = false, pgIdle = [];
+const pgTimers = new Set(), pgFlights = [];
+const pgEls = { nodes: {}, edges: new Map() };
+
+function pgAfter(ms, fn) {
+	const g = pgGen;
+	const t = setTimeout(() => { pgTimers.delete(t); if (g === pgGen) fn(); }, ms);
+	pgTimers.add(t);
+	return t;
+}
+function pgCancel(t) { if (pgTimers.has(t)) { clearTimeout(t); pgTimers.delete(t); } }
+const pgBusy = () => pgTimers.size > 0 || pgFlights.length > 0;
+function pgWhenIdle(fn) { pgIdle.push(fn); }
+function pgLog(e) { P.log.unshift(e); P.log = P.log.slice(0, 40); renderPgLog(); }
+function renderPgLog() { document.getElementById('pgLog').innerHTML = P.log.map((e) => `<li>${esc(tr(e))}</li>`).join(''); }
+function pgReset() {
+	pgGen++;
+	for (const t of pgTimers) clearTimeout(t);
+	pgTimers.clear(); pgFlights.length = 0; pgIdle = []; pgWasBusy = false;
+	document.getElementById('pg-fx').replaceChildren();
+	for (const id in NODES) NODES[id].off = false;
+	P = { seen: {}, uid: 0, msgSeq: 0, msgs: {}, said: {}, echoes: {}, contacts: { you: { mia: { path: null } }, mia: { you: { path: null } } }, tally: [], log: [] };
+	for (const id in NODES) P.seen[id] = new Set();
+	pgLog(T('👋 You know Mia\'s key, but nobody knows a path yet. Write to her!', '👋 Du kennst Mias Schlüssel, aber noch kennt niemand einen Pfad. Schreib ihr!'));
+	renderPg();
+}
+function pgBuild() {
+	const ge = document.getElementById('pg-edges'), gn = document.getElementById('pg-nodes');
+	for (const l of LINKS) {
+		const A = NODES[l.a], B = NODES[l.b];
+		const g = svgEl('g', { class: 'edge' }, ge);
+		svgEl('line', { class: 'vis', x1: A.x, y1: A.y, x2: B.x, y2: B.y }, g);
+		pgEls.edges.set(l, g);
+	}
+	for (const id in NODES) {
+		const n = NODES[id];
+		const g = svgEl('g', { class: 'node ' + n.kind, transform: `translate(${n.x},${n.y})`, ...(n.kind === 'rep' ? { tabindex: 0, role: 'button' } : {}) }, gn);
+		svgEl('circle', { class: 'body', r: n.kind === 'rep' ? 22 : 24, ...(n.color ? { stroke: n.color } : {}) }, g);
+		svgEl('text', { class: 'icon' }, g).textContent = n.icon;
+		const hb = svgEl('g', { transform: 'translate(20,-19)' }, g);
+		svgEl('rect', { x: -12, y: -9, width: 24, height: 18, rx: 5, fill: n.kind === 'rep' ? 'var(--orange)' : n.color }, hb);
+		svgEl('text', { class: 'hashtag' }, hb).textContent = n.hash;
+		const label = svgEl('text', { class: 'label', y: 44 }, g);
+		const zz = svgEl('text', { class: 'tag', x: -24, y: -18, style: 'display:none' }, g); zz.textContent = '🔌';
+		if (n.kind === 'rep') {
+			g.addEventListener('click', () => pgToggle(id));
+			g.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); pgToggle(id); } });
+		}
+		pgEls.nodes[id] = { g, label, zz };
+	}
+}
+function pgPing(id) {
+	const g = pgEls.nodes[id].g;
+	g.classList.remove('ping'); void g.getBBox(); g.classList.add('ping');
+	setTimeout(() => g.classList.remove('ping'), 520);
+}
+function pgTick(now) {
+	for (let i = pgFlights.length - 1; i >= 0; i--) {
+		const f = pgFlights[i];
+		const k = Math.min(1, (now - f.t0) / f.dur);
+		if (f.ripple) {
+			f.ripple.setAttribute('r', 26 + 36 * k); f.ripple.setAttribute('opacity', 1 - k);
+			if (k >= 1) { f.ripple.remove(); pgFlights.splice(i, 1); }
+			continue;
+		}
+		const A = NODES[f.from], B = NODES[f.to];
+		const e = k < .5 ? 2 * k * k : 1 - Math.pow(-2 * k + 2, 2) / 2;
+		f.g.setAttribute('transform', `translate(${A.x + (B.x - A.x) * e},${A.y + (B.y - A.y) * e})`);
+		if (k >= 1) { f.g.remove(); pgFlights.splice(i, 1); f.done(); }
+	}
+	const b = pgBusy();
+	if (b !== pgWasBusy) {
+		pgWasBusy = b;
+		if (!b) { const hooks = pgIdle; pgIdle = []; for (const h of hooks) h(); }
+		renderPg();
+	}
+	requestAnimationFrame(pgTick);
+}
+function pgTransmit(id, pkt) {
+	if (NODES[id].off) return;
+	if (P.cur) { P.cur.tx++; if (isRep(id)) P.cur.rep++; }
+	const fx = document.getElementById('pg-fx');
+	const n = NODES[id];
+	const c = svgEl('circle', { cx: n.x, cy: n.y, r: 26, fill: 'none', stroke: KIND[pkt.kind].color, 'stroke-width': 3 }, fx);
+	pgFlights.push({ ripple: c, t0: performance.now(), dur: reducedMotion ? 60 : AIR });
+	pgPing(id);
+	for (const nb of nbrs(id)) {
+		if (NODES[nb].off) continue;
+		const l = LINKS.find((x) => (x.a === id && x.b === nb) || (x.a === nb && x.b === id));
+		const eg = pgEls.edges.get(l);
+		eg.classList.add('lit'); setTimeout(() => eg.classList.remove('lit'), AIR);
+		const g = svgEl('g', {}, fx);
+		svgEl('circle', { r: 11, fill: 'var(--card)', stroke: KIND[pkt.kind].color, 'stroke-width': 2 }, g);
+		svgEl('text', { 'font-size': 12, 'font-weight': 700, fill: KIND[pkt.kind].color }, g).textContent = KIND[pkt.kind].label;
+		const g0 = pgGen;
+		pgFlights.push({ g, from: id, to: nb, t0: performance.now(), dur: reducedMotion ? 60 : AIR, done: () => { if (g0 === pgGen) pgReceive(nb, { ...pkt, path: [...pkt.path] }); } });
+	}
+	renderTally();
+}
+function pgSend(id, pkt) { P.seen[id].add(pkt.uid); pgTransmit(id, pkt); }
+function pgReceive(id, pkt) {
+	if (NODES[id].off) return;
+	if (pkt.origin === id) P.echoes[pkt.uid] = (P.echoes[pkt.uid] || 0) + 1;
+	const seen = P.seen[id];
+	if (pkt.route === 'direct') {
+		if (pkt.path.length) {
+			if (isRep(id) && pkt.path[0] === id && !seen.has(pkt.uid)) {
+				seen.add(pkt.uid);
+				pkt.path.shift();
+				pgAfter(DIRECT_DELAY, () => pgTransmit(id, pkt));
+			}
+			return;
+		}
+		if (pkt.to === id && !seen.has(pkt.uid)) { seen.add(pkt.uid); pgDeliver(id, pkt); }
+		return;
+	}
+	if (seen.has(pkt.uid)) return;
+	seen.add(pkt.uid);
+	const forMe = pkt.to === id;
+	if (forMe) pgDeliver(id, pkt);
+	else if (pkt.kind === 'grp' && id === 'mia') {
+		pgLog(T(`📣 Mia reads “You: ${pkt.text.en}” on Public after ${hopsTxt(pkt.path.length)}.`, `📣 Mia liest „Du: ${pkt.text.de}“ in Public nach ${hopsTxt(pkt.path.length)}.`));
+	}
+	if (isRep(id) && !forMe) {
+		const p2 = { ...pkt, path: [...pkt.path, id] };
+		pgAfter(40 + Math.floor(Math.random() * 5) * SLOT, () => pgTransmit(id, p2));
+	}
+}
+function pgDM(from, to) {
+	if (pgBusy()) return;
+	const key = `${from}>${to}`;
+	P.said[key] = (P.said[key] || 0) + 1;
+	const text = SAY[key][(P.said[key] - 1) % SAY[key].length];
+	const m = { id: ++P.msgSeq, from, to, text, tries: 0, done: false };
+	P.msgs[m.id] = m;
+	P.cur = { label: T(`${from === 'you' ? 'You' : 'Mia'} → ${to === 'you' ? 'you' : 'Mia'}`, `${from === 'you' ? 'Du' : 'Mia'} → ${to === 'you' ? 'dich' : 'Mia'}`), tx: 0, rep: 0, route: null };
+	P.tally.push(P.cur);
+	pgTry(m);
+}
+function pgTry(m) {
+	m.tries++;
+	const c = P.contacts[m.from][m.to];
+	let route = c.path && m.tries < MAX_TRIES ? 'direct' : 'flood';
+	if (route === 'flood' && c.path) {
+		c.path = null;
+		pgLog(T(`🌊 Attempt ${m.tries}: the app forgets the path and floods to find a new one.`, `🌊 Versuch ${m.tries}: Die App vergisst den Pfad und flutet, um einen neuen zu finden.`));
+	} else if (m.tries > 1) {
+		pgLog(T(`⌛ No ACK. Attempt ${m.tries}, again along ${pathTxt(c.path)}.`, `⌛ Kein ACK. Versuch ${m.tries}, wieder über ${pathTxt(c.path)}.`));
+	}
+	P.cur.route = P.cur.route === 'direct' && route === 'flood' ? 'mixed' : (P.cur.route || route);
+	const pkt = { uid: ++P.uid, kind: 'txt', from: m.from, to: m.to, origin: m.from, route, msgId: m.id, text: m.text, path: route === 'direct' ? [...c.path] : [], hops0: route === 'direct' ? c.path.length : 0 };
+	if (m.tries === 1) {
+		pgLog(route === 'direct'
+			? T(`✉️ “${m.text.en}” goes out directly along ${pathTxt(pkt.path)}. Only those repeaters wake up.`, `✉️ „${m.text.de}“ geht direkt über ${pathTxt(pkt.path)} raus. Nur diese Repeater werden aktiv.`)
+			: T(`✉️ “${m.text.en}”: no path known yet, so it floods. Every repeater repeats it once and appends its hash.`, `✉️ „${m.text.de}“: noch kein Pfad bekannt, also flutet es. Jeder Repeater wiederholt einmal und hängt seinen Hash an.`));
+	}
+	pgSend(m.from, pkt);
+	const wait = route === 'direct' ? (pkt.path.length + 1) * 2 * (AIR + DIRECT_DELAY + 160) + 3000 : TIMEOUT;
+	m.timer = pgAfter(wait, () => {
+		if (m.done) return;
+		if (m.tries < MAX_TRIES) pgTry(m);
+		else { m.done = true; pgLog(T('✗ Not delivered: no way through right now.', '✗ Nicht zugestellt: Gerade gibt es keinen Weg.')); renderPg(); }
+	});
+	renderPg();
+}
+function pgDeliver(id, pkt) {
+	pgPing(id);
+	if (pkt.kind === 'txt') {
+		const m = P.msgs[pkt.msgId];
+		if (m && !m.arrived) {
+			m.arrived = true;
+			pgLog(pkt.route === 'flood'
+				? T(`🎯 Arrived after ${hopsTxt(pkt.path.length)} with the path ${pathTxt(pkt.path)}. ${nm(id)} sends it back with the ACK.`, `🎯 Angekommen nach ${hopsTxt(pkt.path.length)} mit dem Pfad ${pathTxt(pkt.path)}. ${nm(id)} schickt ihn mit dem ACK zurück.`)
+				: T(`🎯 Arrived after ${hopsTxt(pkt.hops0)}.`, `🎯 Angekommen nach ${hopsTxt(pkt.hops0)}.`));
+		}
+		if (pkt.route === 'flood') {
+			pgAfter(150, () => pgSend(id, { uid: ++P.uid, kind: 'path', from: id, to: pkt.from, origin: id, route: 'flood', msgId: pkt.msgId, carried: [...pkt.path], path: [] }));
+		} else {
+			const back = P.contacts[id][pkt.from].path;
+			pgAfter(150, () => pgSend(id, { uid: ++P.uid, kind: 'ack', from: id, to: pkt.from, origin: id, route: back ? 'direct' : 'flood', msgId: pkt.msgId, path: back ? [...back] : [] }));
+		}
+		return;
+	}
+	if (pkt.kind === 'path' || pkt.kind === 'path2') {
+		const c = P.contacts[id][pkt.from];
+		c.path = [...pkt.carried];
+		pgLog(T(`📒 ${id === 'you' ? 'Your radio' : 'Mia\'s radio'} stores the path ${pathTxt(c.path)}.`, `📒 ${id === 'you' ? 'Dein Funkgerät' : 'Mias Funkgerät'} speichert den Pfad ${pathTxt(c.path)}.`));
+		if (pkt.kind === 'path') {
+			pgAck(pkt.msgId);
+			pgAfter(150, () => pgSend(id, { uid: ++P.uid, kind: 'path2', from: id, to: pkt.from, origin: id, route: 'direct', carried: [...pkt.path], path: [...c.path] }));
+		}
+		renderPg();
+		return;
+	}
+	if (pkt.kind === 'ack') pgAck(pkt.msgId);
+}
+function pgAck(id) {
+	const m = P.msgs[id];
+	if (!m || m.done) return;
+	m.done = true; pgCancel(m.timer);
+	const cur = P.cur;
+	pgWhenIdle(() => pgLog(T(`✅ Delivered. ${txTxt(cur.tx)} in total, ${cur.rep} of them by repeaters.`, `✅ Zugestellt. Insgesamt ${txTxt(cur.tx, true)}, davon ${cur.rep} durch Repeater.`)));
+}
+function pgChannel() {
+	if (pgBusy()) return;
+	const text = SAY['you>pub'][0];
+	P.cur = { label: T('You → Public', 'Du → Public'), tx: 0, rep: 0, route: 'channel' };
+	P.tally.push(P.cur);
+	const pkt = { uid: ++P.uid, kind: 'grp', from: 'you', origin: 'you', route: 'flood', text, path: [] };
+	pgLog(T('📣 A channel message always floods and gets no ACK.', '📣 Eine Kanalnachricht flutet immer und bekommt kein ACK.'));
+	pgSend('you', pkt);
+	const cur = P.cur;
+	pgWhenIdle(() => pgLog(T(`📊 ${txTxt(cur.tx)}. Your radio heard it repeated ${P.echoes[pkt.uid] || 0}×, the only sign it went out.`, `📊 ${txTxt(cur.tx, true)}. Dein Funkgerät hat es ${P.echoes[pkt.uid] || 0}× wiederholt gehört, das einzige Zeichen, dass es rausging.`)));
+	renderPg();
+}
+function pgToggle(id) {
+	if (pgBusy()) return;
+	NODES[id].off = !NODES[id].off;
+	pgLog(NODES[id].off
+		? T(`🔌 ${nm(id)} (${H(id)}) is off. Paths through it still sit in the contacts.`, `🔌 ${nm(id)} (${H(id)}) ist aus. Pfade darüber stehen weiter in den Kontakten.`)
+		: T(`🔌 ${nm(id)} (${H(id)}) is back on.`, `🔌 ${nm(id)} (${H(id)}) ist wieder an.`));
+	renderPg();
+}
+function renderTally() {
+	const de = lang === 'de';
+	const max = Math.max(10, ...P.tally.map((t) => t.tx));
+	const col = { flood: 'var(--orange)', direct: 'var(--blue)', mixed: 'var(--red)', channel: 'var(--yellow)' };
+	const routeTxt = { flood: de ? 'Flut' : 'flood', direct: de ? 'direkt' : 'direct', mixed: de ? 'direkt, dann Flut' : 'direct, then flood', channel: de ? 'Kanal, Flut' : 'channel, flood' };
+	document.getElementById('tally').innerHTML = P.tally.length
+		? P.tally.slice(-6).map((t) => `<div class="t"><span>${esc(tr(t.label))} <span class="note">· ${routeTxt[t.route] || ''}</span></span><b>${t.tx}</b><div class="bar"><div style="width:${t.tx / max * 100}%;background:${col[t.route] || 'var(--dim)'}"></div></div></div>`).join('')
+		: `<p class="note" style="margin:0">${de ? 'Noch nichts gesendet.' : 'Nothing sent yet.'}</p>`;
+}
+function renderPg() {
+	if (!P) return;
+	const de = lang === 'de', B = pgBusy();
+	for (const id in NODES) {
+		const e = pgEls.nodes[id], n = NODES[id];
+		e.g.classList.toggle('off', !!n.off);
+		e.zz.style.display = n.off ? '' : 'none';
+		e.label.textContent = nm(id);
+		if (n.kind === 'rep') e.g.setAttribute('aria-label', `${nm(id)} ${n.hash}: ${n.off ? (de ? 'aus, klicken zum Einschalten' : 'off, click to switch on') : (de ? 'an, klicken zum Ausschalten' : 'on, click to switch off')}`);
+	}
+	const box = document.getElementById('pgBtns');
+	if (!box.children.length) {
+		const mk = (fn) => { const b = document.createElement('button'); b.type = 'button'; b.className = 'btn small'; b.addEventListener('click', fn); box.append(b); return b; };
+		mk(() => pgDM('you', 'mia')); mk(() => pgDM('mia', 'you')); mk(pgChannel);
+	}
+	const [b1, b2, b3] = box.children;
+	b1.innerHTML = `✉️ ${de ? 'Du → Mia' : 'You → Mia'}`;
+	b2.innerHTML = `✉️ ${de ? 'Mia → Du' : 'Mia → You'}`;
+	b3.innerHTML = `📣 ${de ? 'Du → Public' : 'You → Public'}`;
+	for (const b of box.children) b.disabled = B;
+	document.getElementById('pgForget').disabled = B;
+	renderTally();
+	renderPgLog();
+}
+document.getElementById('pgReset').addEventListener('click', pgReset);
+document.getElementById('pgForget').addEventListener('click', () => {
+	if (pgBusy()) return;
+	P.contacts.you.mia.path = null; P.contacts.mia.you.path = null;
+	pgLog(T('🧽 Paths forgotten. The next message floods again.', '🧽 Pfade vergessen. Die nächste Nachricht flutet wieder.'));
+	renderPg();
+});
+pgBuild();
+pgReset();
+langListeners.push(renderPg);
+requestAnimationFrame(pgTick);
+
+/* ---------- 3: envelope ---------- */
+const PUBLIC_PSK = '8b3387e9c5cdea6ac9e5edbaa115cd72';
+const env = { kind: 'dm', view: 'rep', mac: hex(randBytes(2)), cipher: hex(randBytes(32)), privKey: hex(randBytes(16)) };
+function tagKey() {
+	let name = document.getElementById('tagName').value.trim() || '#';
+	if (!name.startsWith('#')) name = '#' + name;
+	const key = sha256(utf8(name)).slice(0, 16);
+	return { name, key: hex(key), hash: hex(sha256(key).slice(0, 1)) };
+}
+function renderTag() {
+	const t = tagKey();
+	document.getElementById('tagKey').textContent = t.key;
+	document.getElementById('tagHash').textContent = t.hash + (lang === 'de' ? `  (für ${t.name})` : `  (for ${t.name})`);
+	renderPacket(false);
+}
+function renderPacket(flip) {
+	const de = lang === 'de';
+	const el = document.getElementById('packet');
+	const k = env.kind, cipher = env.cipher.match(/../g).join(' ');
+	let rows;
+	if (k === 'dm') {
+		if (env.view === 'rep') {
+			rows = [
+				[de ? 'Kopf' : 'header', `<span class="meta">0x0A</span><small>${de ? 'DIRECT · TXT_MSG · Version 1' : 'DIRECT · TXT_MSG · version 1'}</small>`],
+				[de ? 'Pfad' : 'path', `<span class="meta">3a 7e</span><small>${de ? 'Schlossberg (3a) steht vorne: Er ist dran, streicht sich und sendet weiter. Nebelfunk (f5) hat sich schon gestrichen.' : 'Schlossberg (3a) is first: it is next, crosses itself off and sends it on. Nebelfunk (f5) already crossed itself off.'}</small>`],
+				[de ? 'an / von' : 'to / from', `<span class="meta">2d / b4</span><small>${de ? 'nur die ersten Bytes der Schlüssel von Mia und dir' : 'just the first bytes of Mia\'s and your keys'}</small>`],
+				['MAC', `${env.mac}<small>${de ? '2 Byte Prüfsumme' : '2-byte check'}</small>`],
+				[de ? 'Inhalt' : 'content', `<span class="locked">🔒 ${cipher}</span><small>${de ? 'AES-128, Schlüssel aus deinem geheimen und Mias öffentlichem Schlüssel' : 'AES-128, key from your secret and Mia\'s public key'}</small>`],
+			];
+		} else {
+			rows = [
+				[de ? 'von' : 'from', `<span class="open">${de ? 'Du · erkannt, weil nur dein Schlüssel die Prüfsumme passend macht' : 'You · recognised because only your key makes the check fit'}</span>`],
+				[de ? 'Zeit' : 'time', `<span class="open">${de ? 'heute, 19:42 · Versuch 1' : 'today, 7:42 pm · attempt 1'}</span>`],
+				[de ? 'Nachricht' : 'message', `<span class="open">${de ? 'Pizza heute Abend? 🍕' : 'Pizza tonight? 🍕'}</span>`],
+				[de ? 'Antwort' : 'reply', `<span class="open">${de ? '✓ ACK zurück, und beim ersten Mal der Pfad dazu' : '✓ ACK back, and the first time the path with it'}</span>`],
+			];
+		}
+	} else {
+		const ch = k === 'pub' ? { name: 'Public', key: PUBLIC_PSK } : k === 'tag' ? (() => { const t = tagKey(); return { name: t.name, key: t.key }; })() : { name: de ? 'Familie' : 'family', key: env.privKey };
+		const chHash = hex(sha256(fromHex(ch.key)).slice(0, 1));
+		const readable = k === 'pub'
+			? (de ? '🔓 Lesbar für alle: Der Public-Schlüssel ist veröffentlicht.' : '🔓 Readable for everyone: the Public key is published.')
+			: k === 'tag'
+				? (de ? `🔓 Lesbar für alle, die den Namen ${ch.name} erraten.` : `🔓 Readable for anyone who guesses the name ${ch.name}.`)
+				: (de ? '🔒 Nur lesbar mit dem zufälligen Schlüssel, per QR-Code geteilt.' : '🔒 Readable only with the random key, shared by QR code.');
+		if (env.view === 'rep') {
+			rows = [
+				[de ? 'Kopf' : 'header', `<span class="meta">0x15</span><small>${de ? 'FLOOD · GRP_TXT · Version 1' : 'FLOOD · GRP_TXT · version 1'}</small>`],
+				[de ? 'Pfad' : 'path', `<span class="meta">f5 3a</span><small>${de ? 'Nebelfunk und Schlossberg haben schon wiederholt. Roßkopf hängt gleich 7e an.' : 'Nebelfunk and Schlossberg already repeated it. Rosskopf is about to append 7e.'}</small>`],
+				[de ? 'Kanal' : 'channel', `<span class="meta">${chHash}</span><small>${de ? `Kanal-Hash von ${ch.name}` : `channel hash of ${ch.name}`}</small>`],
+				['MAC', `${env.mac}<small>${de ? '2 Byte Prüfsumme' : '2-byte check'}</small>`],
+				[de ? 'Inhalt' : 'content', k === 'priv' ? `<span class="locked">🔒 ${cipher}</span><small>${readable}</small>` : `<span class="bad">${readable}</span><small>${cipher}</small>`],
+			];
+		} else {
+			rows = [
+				[de ? 'Kanal' : 'channel', `<span class="open">${esc(ch.name)}</span>`],
+				[de ? 'Text' : 'text', `<span class="open">${de ? 'Du: Hallo Mesh! 👋' : 'You: Hello mesh! 👋'}</span>`],
+				[de ? 'von' : 'from', `<span class="bad">${de ? '„Du“ ist nur Text. Jeder mit dem Kanalschlüssel könnte diesen Namen davorschreiben.' : '“You” is just text. Anyone with the channel key could put this name in front.'}</span>`],
+				['ACK', `<span class="open">${de ? 'keins: Kanäle bekommen keine Bestätigung' : 'none: channels get no receipt'}</span>`],
+			];
+		}
+	}
+	el.innerHTML = rows.map(([a, b]) => `<div class="row"><b>${esc(a)}</b><span>${b}</span></div>`).join('');
+	if (flip && !reducedMotion) { el.classList.remove('flip'); void el.offsetWidth; el.classList.add('flip'); }
+	for (const b of document.querySelectorAll('#kindTabs [data-kind]')) b.setAttribute('aria-selected', String(b.dataset.kind === env.kind));
+	for (const b of document.querySelectorAll('#viewTabs [data-view]')) b.setAttribute('aria-selected', String(b.dataset.view === env.view));
+}
+for (const b of document.querySelectorAll('#kindTabs [data-kind]')) b.addEventListener('click', () => { env.kind = b.dataset.kind; renderPacket(true); });
+for (const b of document.querySelectorAll('#viewTabs [data-view]')) b.addEventListener('click', () => { env.view = b.dataset.view; renderPacket(true); });
+document.getElementById('tagName').addEventListener('input', () => { if (env.kind !== 'tag') env.kind = 'tag'; renderTag(); });
+langListeners.push(renderTag);
+
+/* ---------- 4: air time ---------- */
+const air = { sf: 8, bw: 62.5 };
+const PRESETS = [
+	{ sf: 8, bw: 62.5, label: T('EU/UK narrow · SF8 · 62.5 kHz', 'EU/UK schmal · SF8 · 62,5 kHz') },
+	{ sf: 7, bw: 62.5, label: T('SF7 · 62.5 kHz', 'SF7 · 62,5 kHz') },
+	{ sf: 11, bw: 250, label: T('old EU · SF11 · 250 kHz', 'altes EU · SF11 · 250 kHz') },
+];
+function toa(bytes, sf, bwKHz, cr = 1) {
+	const ts = Math.pow(2, sf) / (bwKHz * 1000);
+	const pre = sf <= 8 ? 32 : 16;
+	const de = ts > 0.016 ? 1 : 0;
+	const n = 8 + Math.max(Math.ceil((8 * bytes - 4 * sf + 28 + 16) / (4 * (sf - 2 * de))) * (cr + 4), 0);
+	return ((pre + 4.25) * ts + n * ts) * 1000;
+}
+function renderAir() {
+	const de = lang === 'de';
+	document.getElementById('sf').value = air.sf;
+	const len = +document.getElementById('len').value, reps = +document.getElementById('reps').value, hops = +document.getElementById('hops').value;
+	document.getElementById('sfTxt').textContent = 'SF' + air.sf;
+	document.getElementById('lenTxt').textContent = de ? `${len} Zeichen` : `${len} characters`;
+	document.getElementById('repsTxt').textContent = reps;
+	document.getElementById('hopsTxt').textContent = hops;
+	const pb = document.getElementById('presets');
+	if (!pb.children.length) for (const p of PRESETS) {
+		const b = document.createElement('button'); b.type = 'button'; b.className = 'btn small';
+		b.addEventListener('click', () => { air.sf = p.sf; air.bw = p.bw; renderAir(); });
+		pb.append(b);
+	}
+	[...pb.children].forEach((b, i) => { b.textContent = tr(PRESETS[i].label); b.setAttribute('aria-pressed', String(PRESETS[i].sf === air.sf && PRESETS[i].bw === air.bw)); });
+	const bb = document.getElementById('bwBtns');
+	if (!bb.children.length) for (const bw of [62.5, 125, 250]) {
+		const b = document.createElement('button'); b.type = 'button'; b.className = 'btn small'; b.dataset.bw = bw;
+		b.addEventListener('click', () => { air.bw = bw; renderAir(); });
+		bb.append(b);
+	}
+	for (const b of bb.children) { b.textContent = `${fmt(+b.dataset.bw, +b.dataset.bw % 1 ? 1 : 0)} kHz`; b.setAttribute('aria-pressed', String(+b.dataset.bw === air.bw)); }
+	const plain = 4 + 1 + len;
+	const cipher = Math.ceil(plain / 16) * 16;
+	const flood = 1 + 1 + Math.min(reps, 6) + 1 + 1 + 2 + cipher;
+	const direct = 1 + 1 + hops + 1 + 1 + 2 + cipher;
+	const one = toa(direct, air.sf, air.bw);
+	const floodTotal = toa(flood, air.sf, air.bw) * (1 + reps);
+	const directTotal = one * (1 + hops);
+	document.getElementById('toaBig').textContent = `${fmt(one)} ms`;
+	document.getElementById('toaNote').textContent = de
+		? `${direct} Bytes: Kopf, Pfad, Hashes, Prüfsumme und ${cipher} Bytes verschlüsselter Text (auf 16 Bytes aufgerundet).`
+		: `${direct} bytes: header, path, hashes, check and ${cipher} bytes of encrypted text (rounded up to 16 bytes).`;
+	const max = Math.max(floodTotal, directTotal);
+	const sec = (ms) => (ms >= 1000 ? `${fmt(ms / 1000, 1)} s` : `${fmt(ms)} ms`);
+	document.getElementById('airBars').innerHTML = [
+		[de ? `Flut: du + ${reps} Repeater` : `Flood: you + ${reps} repeaters`, floodTotal, 'var(--orange)'],
+		[de ? `Direkt: du + ${hops} Repeater` : `Direct: you + ${hops} repeaters`, directTotal, 'var(--blue)'],
+	].map(([l, v, c]) => `<div class="t"><span>${esc(l)}</span><b>${sec(v)}</b><div class="bar"><div style="width:${v / max * 100}%;background:${c}"></div></div></div>`).join('');
+	const perHour = Math.floor(360000 / one);
+	document.getElementById('dutyNote').textContent = de
+		? `Mit 10 % Sendezeit (6 Minuten pro Stunde) könnte ein einzelnes Funkgerät höchstens ${fmt(perHour)} solcher Pakete pro Stunde senden. Ein Repeater wiederholt aber die Fluten aller anderen mit.`
+		: `With 10 % air time (6 minutes per hour) a single radio could send at most ${fmt(perHour)} such packets per hour. But a repeater also repeats everyone else's floods.`;
+}
+document.getElementById('sf').addEventListener('input', (e) => { air.sf = +e.target.value; renderAir(); });
+for (const id of ['len', 'reps', 'hops']) document.getElementById(id).addEventListener('input', renderAir);
+langListeners.push(renderAir);
+
+/* ---------- start ---------- */
+const urlLang = new URLSearchParams(location.search).get('lang');
+let stored = null; try { stored = localStorage.getItem('lang'); } catch (e) {}
+setLang(urlLang || stored || ((navigator.language || 'en').toLowerCase().startsWith('de') ? 'de' : 'en'));
+</script>
+</body>
+</html>
